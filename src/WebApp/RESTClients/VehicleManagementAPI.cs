@@ -8,7 +8,7 @@ public class VehicleManagementAPI : IVehicleManagementAPI
     {
         string apiHostAndPort = config.GetSection("APIServiceLocations").GetValue<string>("VehicleManagementAPI");
         httpClient.BaseAddress = new Uri($"http://{apiHostAndPort}/api");
-        _restClient = RestService.For<IVehicleManagementAPI>(
+        _restClient = RestService.ForGenerated<IVehicleManagementAPI>(
             httpClient,
             new RefitSettings
             {

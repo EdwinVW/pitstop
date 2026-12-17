@@ -8,7 +8,7 @@ public class WorkshopManagementAPI : IWorkshopManagementAPI
     {
         string apiHostAndPort = config.GetSection("APIServiceLocations").GetValue<string>("WorkshopManagementAPI");
         httpClient.BaseAddress = new Uri($"http://{apiHostAndPort}/api");
-        _restClient = RestService.For<IWorkshopManagementAPI>(
+        _restClient = RestService.ForGenerated<IWorkshopManagementAPI>(
             httpClient,
             new RefitSettings
             {

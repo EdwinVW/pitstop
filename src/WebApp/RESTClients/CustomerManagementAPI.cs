@@ -8,7 +8,7 @@ public class CustomerManagementAPI : ICustomerManagementAPI
     {
         string apiHostAndPort = config.GetSection("APIServiceLocations").GetValue<string>("CustomerManagementAPI");
         httpClient.BaseAddress = new Uri($"http://{apiHostAndPort}/api");
-        _restClient = RestService.For<ICustomerManagementAPI>(
+        _restClient = RestService.ForGenerated<ICustomerManagementAPI>(
             httpClient,
             new RefitSettings
             {

@@ -8,6 +8,10 @@ This library contains helper-classes for working with messaging within the Pitst
 
 ## Release notes
 
+### Version 5.7.0
+- Target .NET 11.
+- Upgrade all NuGet references to the latest version.
+
 ### Version 5.6.0
 - Upgrade all NuGet references to the latest version.
 
