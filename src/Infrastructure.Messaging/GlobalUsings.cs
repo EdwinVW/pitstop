@@ -10,3 +10,4 @@ global using RabbitMQ.Client.Events;
 global using Polly;
 global using Serilog;
 global using System.Runtime.Serialization;
+global using Polly.Retry;

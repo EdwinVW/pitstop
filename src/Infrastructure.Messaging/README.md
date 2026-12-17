@@ -8,6 +8,9 @@ This library contains helper-classes for working with messaging within the Pitst
 
 ## Release notes
 
+### Version 6.0.0
+- [**Breaking**] Make RabbitMQ MessageHandler and MessagePublisher Start and Stop methods asynchronous and handle exceptions properly.
+
 ### Version 5.7.0
 - Target .NET 11.
 - Upgrade all NuGet references to the latest version.

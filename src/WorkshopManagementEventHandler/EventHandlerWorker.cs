@@ -11,26 +11,14 @@ public class EventHandlerWorker : IHostedService, IMessageHandlerCallback
         _dbContext = dbContext;
     }
 
-    public void Start()
-    {
-        _messageHandler.Start(this);
-    }
-
-    public void Stop()
-    {
-        _messageHandler.Stop();
-    }
-
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _messageHandler.Start(this);
-        return Task.CompletedTask;
+        return _messageHandler.StartAsync(this, cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
-        _messageHandler.Stop();
-        return Task.CompletedTask;
+        return _messageHandler.StopAsync(cancellationToken);
     }
 
     public async Task<bool> HandleMessageAsync(string messageType, string message)

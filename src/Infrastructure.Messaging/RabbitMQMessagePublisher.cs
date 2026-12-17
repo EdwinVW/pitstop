@@ -17,6 +17,9 @@ public sealed class RabbitMQMessagePublisher : IMessagePublisher, IDisposable
     private IConnection _connection;
     private IChannel _channel;
 
+    // Guards connection setup so concurrent publish calls don't each create a connection.
+    private readonly SemaphoreSlim _connectLock = new(1, 1);
+
     public RabbitMQMessagePublisher(string host, string username, string password, string exchange, int port)
     : this(new List<string>() { host }, DEFAULT_VIRTUAL_HOST, username, password, exchange, port)
     {
@@ -61,7 +64,8 @@ public sealed class RabbitMQMessagePublisher : IMessagePublisher, IDisposable
         logMessage.Append($" - Exchange: {_exchange}");
         Log.Information(logMessage.ToString());
 
-        Connect();
+        // The connection is established on the first publish: a constructor cannot await,
+        // and awaiting is required for the retry pipeline to see connection failures.
     }
 
     /// <summary>
@@ -70,33 +74,72 @@ public sealed class RabbitMQMessagePublisher : IMessagePublisher, IDisposable
     /// <param name="messageType">Type of the message.</param>
     /// <param name="message">The message to publish.</param>
     /// <param name="routingKey">The routingkey to use (RabbitMQ specific).</param>
-    public Task PublishMessageAsync(string messageType, object message, string routingKey)
+    public async Task PublishMessageAsync(string messageType, object message, string routingKey)
     {
-        return Task.Run(async () =>
-            {
-                string data = MessageSerializer.Serialize(message);
-                var body = Encoding.UTF8.GetBytes(data);
-                var properties = new BasicProperties
-                {
-                    Headers = new Dictionary<string, object> { { "MessageType", messageType } }
-                };
-                await _channel.BasicPublishAsync(_exchange, routingKey, false, properties, body);
-            });
+        await EnsureConnectedAsync();
+
+        string data = MessageSerializer.Serialize(message);
+        var body = Encoding.UTF8.GetBytes(data);
+        var properties = new BasicProperties
+        {
+            Headers = new Dictionary<string, object> { { "MessageType", messageType } }
+        };
+        await _channel.BasicPublishAsync(_exchange, routingKey, false, properties, body);
     }
 
-    private void Connect()
+    private async Task EnsureConnectedAsync()
     {
-        Policy
-            .Handle<Exception>()
-            .WaitAndRetry(9, r => TimeSpan.FromSeconds(5), (ex, ts) => { Log.Error("Error connecting to RabbitMQ. Retrying in 5 sec."); })
-            .Execute(async () =>
+        if (_channel != null)
+        {
+            return;
+        }
+
+        await _connectLock.WaitAsync();
+        try
+        {
+            // Re-check: another caller may have connected while this one waited for the lock.
+            if (_channel == null)
             {
-                var factory = new ConnectionFactory() { VirtualHost = _virtualHost, UserName = _username, Password = _password, Port = _port };
-                factory.AutomaticRecoveryEnabled = true;
-                _connection = await factory.CreateConnectionAsync(_hosts);
-                _channel = await _connection.CreateChannelAsync();
-                await _channel.ExchangeDeclareAsync(_exchange, "fanout", durable: true, autoDelete: false);
-            });
+                await RabbitMQConnectionRetry.Pipeline.ExecuteAsync(
+                    async token => await ConnectAsync(token), CancellationToken.None);
+            }
+        }
+        finally
+        {
+            _connectLock.Release();
+        }
+    }
+
+    private async Task ConnectAsync(CancellationToken cancellationToken)
+    {
+        IConnection connection = null;
+        try
+        {
+            var factory = new ConnectionFactory()
+            {
+                VirtualHost = _virtualHost,
+                UserName = _username,
+                Password = _password,
+                Port = _port,
+                // Covers connection loss *after* a successful connect (e.g. broker restart).
+                AutomaticRecoveryEnabled = true
+            };
+            connection = await factory.CreateConnectionAsync(_hosts, cancellationToken);
+            var channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
+            await channel.ExchangeDeclareAsync(_exchange, "fanout", durable: true, autoDelete: false,
+                cancellationToken: cancellationToken);
+
+            // Only assign the fields once fully set up: a non-null _channel signals "connected".
+            _connection = connection;
+            _channel = channel;
+        }
+        catch
+        {
+            // Clean up a partially established connection so a retry doesn't leak connections.
+            // Disposing the connection also disposes its channels.
+            connection?.Dispose();
+            throw;
+        }
     }
 
     public void Dispose()

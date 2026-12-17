@@ -18,14 +18,12 @@ public class AuditLogWorker : IHostedService, IMessageHandlerCallback
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _messageHandler.Start(this);
-        return Task.CompletedTask;
+        return _messageHandler.StartAsync(this, cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
-        _messageHandler.Stop();
-        return Task.CompletedTask;
+        return _messageHandler.StopAsync(cancellationToken);
     }
 
     public async Task<bool> HandleMessageAsync(string messageType, string message)

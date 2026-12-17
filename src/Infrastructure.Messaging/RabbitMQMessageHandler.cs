@@ -21,14 +21,14 @@ public class RabbitMQMessageHandler : IMessageHandler
 
     public RabbitMQMessageHandler(string host, string username, string password, 
         string exchange, string queueName, string routingKey)
-        : this([], DEFAULT_VIRTUAL_HOST, username, password, 
+        : this([host], DEFAULT_VIRTUAL_HOST, username, password, 
             exchange, queueName, routingKey, DEFAULT_PORT)
     {
     }
 
      public RabbitMQMessageHandler(string host, string virtualHost, string username, string password, 
         string exchange, string queueName, string routingKey)
-        : this([], virtualHost, username, password, 
+        : this([host], virtualHost, username, password, 
             exchange, queueName, routingKey, DEFAULT_PORT)
     {
     }   
@@ -78,32 +78,88 @@ public class RabbitMQMessageHandler : IMessageHandler
         Log.Information(logMessage.ToString());
     }
 
-    public void Start(IMessageHandlerCallback callback)
+    public async Task StartAsync(IMessageHandlerCallback callback, CancellationToken cancellationToken = default)
     {
         _callback = callback;
 
-        Policy
-            .Handle<Exception>()
-            .WaitAndRetry(9, r => TimeSpan.FromSeconds(5), (ex, ts) => { Log.Error("Error connecting to RabbitMQ. Retrying in 5 sec."); })
-            .Execute(async () =>
-            {
-                var factory = new ConnectionFactory() { VirtualHost = _virtualHost, UserName = _username, Password = _password, Port = _port };
-                _connection = await factory.CreateConnectionAsync(_hosts);
-                _channel = await _connection.CreateChannelAsync();
-                await _channel.ExchangeDeclareAsync(_exchange, "fanout", durable: true, autoDelete: false);
-                await _channel.QueueDeclareAsync(_queueName, durable: true, autoDelete: false, exclusive: false);
-                await _channel.QueueBindAsync(_queueName, _exchange, _routingKey);
-                _consumer = new AsyncEventingBasicConsumer(_channel);
-                _consumer.ReceivedAsync += Consumer_Received;
-                _consumerTag = await _channel.BasicConsumeAsync(_queueName, false, _consumer);
-            });
+        // Awaiting the pipeline is essential: it makes connection failures retry and, once all
+        // retries are exhausted, fault the returned Task so the host fails to start visibly.
+        await RabbitMQConnectionRetry.Pipeline.ExecuteAsync(
+            async token => await ConnectAndStartConsumingAsync(token), cancellationToken);
+
+        Log.Information("RabbitMQ message-handler started consuming from queue {Queue}.", _queueName);
     }
 
-    public async void Stop()
+    public async Task StopAsync(CancellationToken cancellationToken = default)
     {
-        await _channel.BasicCancelAsync(_consumerTag);
-        await _channel.CloseAsync(200, "Goodbye");
-        await _connection.CloseAsync();
+        // Start may have failed or never been called, so every resource can be missing.
+        if (_channel != null)
+        {
+            if (_consumerTag != null)
+            {
+                await _channel.BasicCancelAsync(_consumerTag, cancellationToken: cancellationToken);
+            }
+            await _channel.CloseAsync(200, "Goodbye", cancellationToken: cancellationToken);
+        }
+
+        if (_connection != null)
+        {
+            await _connection.CloseAsync(cancellationToken: cancellationToken);
+        }
+
+        await DisposeConnectionAsync();
+    }
+
+    private async Task ConnectAndStartConsumingAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var factory = new ConnectionFactory()
+            {
+                VirtualHost = _virtualHost,
+                UserName = _username,
+                Password = _password,
+                Port = _port,
+                // Covers connection loss *after* a successful start (e.g. broker restart):
+                // the client reconnects and re-declares exchange, queue, binding and consumer.
+                AutomaticRecoveryEnabled = true,
+                TopologyRecoveryEnabled = true
+            };
+            _connection = await factory.CreateConnectionAsync(_hosts, cancellationToken);
+            _channel = await _connection.CreateChannelAsync(cancellationToken: cancellationToken);
+            await _channel.ExchangeDeclareAsync(_exchange, "fanout", durable: true, autoDelete: false,
+                cancellationToken: cancellationToken);
+            await _channel.QueueDeclareAsync(_queueName, durable: true, autoDelete: false, exclusive: false,
+                cancellationToken: cancellationToken);
+            await _channel.QueueBindAsync(_queueName, _exchange, _routingKey, cancellationToken: cancellationToken);
+            _consumer = new AsyncEventingBasicConsumer(_channel);
+            _consumer.ReceivedAsync += Consumer_Received;
+            _consumerTag = await _channel.BasicConsumeAsync(_queueName, autoAck: false, consumer: _consumer, cancellationToken: cancellationToken);
+        }
+        catch
+        {
+            // Clean up a partially established connection so a retry doesn't leak connections or channels.
+            await DisposeConnectionAsync();
+            throw;
+        }
+    }
+
+    private async Task DisposeConnectionAsync()
+    {
+        if (_channel != null)
+        {
+            await _channel.DisposeAsync();
+            _channel = null;
+        }
+
+        if (_connection != null)
+        {
+            await _connection.DisposeAsync();
+            _connection = null;
+        }
+
+        _consumer = null;
+        _consumerTag = null;
     }
 
     private async Task Consumer_Received(object sender, BasicDeliverEventArgs ea)
