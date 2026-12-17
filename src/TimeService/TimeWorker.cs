@@ -34,7 +34,6 @@ public class TimeWorker : IHostedService
             {
                 Log.Information($"Day has passed!");
                 _lastCheck = DateTime.Now;
-                DateTime passedDay = _lastCheck.AddDays(-1);
                 DayHasPassed e = new DayHasPassed(Guid.NewGuid());
                 await _messagePublisher.PublishMessageAsync(e.MessageType, e, "");
             }
