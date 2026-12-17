@@ -30,8 +30,9 @@ public class AuditLogWorker : IHostedService, IMessageHandlerCallback
 
     public async Task<bool> HandleMessageAsync(string messageType, string message)
     {
-        string logMessage = $"{DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss:ffffff")} - {message}{Environment.NewLine}";
-        string logFile = Path.Combine(_logPath, $"{DateTime.Now.ToString("yyyy-MM-dd")}-auditlog.txt");
+        var now = DateTime.Now;
+        string logMessage = $"{now.ToString("yyyy-MM-dd HH:mm:ss:ffffff")} - {message}{Environment.NewLine}";
+        string logFile = Path.Combine(_logPath, $"{now.ToString("yyyy-MM-dd")}-auditlog.txt");
         await File.AppendAllTextAsync(logFile, logMessage);
         Log.Information("{MessageType} - {Body}", messageType, message);
         return true;
