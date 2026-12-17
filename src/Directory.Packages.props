@@ -1,12 +1,14 @@
 <Project>
   <ItemGroup>
+    <PackageVersion Include="Microsoft.AspNetCore.Http" Version="2.1.22" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="11.0.1" />  
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.HealthChecks" Version="1.0.0" />
     <PackageVersion Include="AspNetCore.HealthChecks.SqlServer" Version="9.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />  
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="11.0.1" />
@@ -33,7 +35,7 @@
     <PackageVersion Include="Serilog.Extensions.Hosting" Version="11.0.1" />
     <PackageVersion Include="Serilog.Settings.Configuration" Version="11.0.1" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
-    <PackageVersion Include="Serilog.Sinks.Seq" Version="9.2.0" />     
+    <PackageVersion Include="Serilog.Sinks.Seq" Version="9.2.0" />
     <PackageVersion Include="Pitstop.Infrastructure.Messaging" Version="6.0.0" />
   </ItemGroup>
 </Project>
