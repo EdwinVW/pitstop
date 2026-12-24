@@ -33,7 +33,7 @@ public static class DatabaseCleaner
     ];
 
   // Connection string of the SQL Server that answered first; resolved once per test run.
-  private static string? _connectionString;
+  private static string _connectionString;
 
   public static async Task ClearAllAsync()
   {
