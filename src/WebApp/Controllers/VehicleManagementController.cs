@@ -1,11 +1,10 @@
-﻿namespace PitStop.WebApp.Controllers;
+﻿namespace Pitstop.WebApp.Controllers;
 
-    public class VehicleManagementController : Controller
+public class VehicleManagementController : Controller
 {
-    private IVehicleManagementAPI _vehicleManagementAPI;
-    private ICustomerManagementAPI _customerManagementAPI;
+    private readonly IVehicleManagementAPI _vehicleManagementAPI;
+    private readonly ICustomerManagementAPI _customerManagementAPI;
     private readonly Microsoft.Extensions.Logging.ILogger _logger;
-    private ResiliencyHelper _resiliencyHelper;
 
     public VehicleManagementController(IVehicleManagementAPI vehicleManagementAPI,
         ICustomerManagementAPI customerManagementAPI, ILogger<VehicleManagementController> logger)
@@ -13,72 +12,82 @@
         _vehicleManagementAPI = vehicleManagementAPI;
         _customerManagementAPI = customerManagementAPI;
         _logger = logger;
-        _resiliencyHelper = new ResiliencyHelper(_logger);
     }
 
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        return await _resiliencyHelper.ExecuteResilient(async () =>
+        return await OfflineFallback.ExecuteAsync(async () =>
         {
             var model = new VehicleManagementViewModel
             {
                 Vehicles = await _vehicleManagementAPI.GetVehicles()
             };
             return View(model);
-        }, View("Offline", new VehicleManagementOfflineViewModel()));
+        }, Offline(), _logger);
     }
 
     [HttpGet]
     public async Task<IActionResult> Details(string licenseNumber)
     {
-        return await _resiliencyHelper.ExecuteResilient(async () =>
+        return await OfflineFallback.ExecuteAsync(async () =>
         {
-            Vehicle vehicle = await _vehicleManagementAPI.GetVehicleByLicenseNumber(licenseNumber);
-            Customer customer = await _customerManagementAPI.GetCustomerById(vehicle.OwnerId);
+            Vehicle vehicle = await _vehicleManagementAPI.GetVehicleByLicenseNumber(licenseNumber).NullIfNotFound();
+            if (vehicle == null)
+            {
+                return NotFound();
+            }
 
+            Customer customer = await _customerManagementAPI.GetCustomerById(vehicle.OwnerId).NullIfNotFound();
             var model = new VehicleManagementDetailsViewModel
             {
                 Vehicle = vehicle,
-                Owner = customer.Name
+                // The owner id isn't checked by VehicleManagementAPI, so the customer can be unknown.
+                Owner = customer?.Name ?? "(unknown owner)"
             };
             return View(model);
-        }, View("Offline", new VehicleManagementOfflineViewModel()));
+        }, Offline(), _logger);
     }
 
     [HttpGet]
     public async Task<IActionResult> New()
     {
-        return await _resiliencyHelper.ExecuteResilient(async () =>
+        return await OfflineFallback.ExecuteAsync(async () =>
         {
-                // get customerlist
-                var customers = await _customerManagementAPI.GetCustomers();
-
             var model = new VehicleManagementNewViewModel
             {
                 Vehicle = new Vehicle(),
-                Customers = customers.Select(c => new SelectListItem { Value = c.CustomerId, Text = c.Name })
+                Customers = await GetCustomersListAsync()
             };
             return View(model);
-        }, View("Offline", new VehicleManagementOfflineViewModel()));
+        }, Offline(), _logger);
     }
 
     [HttpPost]
     public async Task<IActionResult> Register([FromForm] VehicleManagementNewViewModel inputModel)
     {
-        if (ModelState.IsValid)
+        return await OfflineFallback.ExecuteAsync(async () =>
         {
-            return await _resiliencyHelper.ExecuteResilient(async () =>
+            if (!ModelState.IsValid)
             {
-                RegisterVehicle cmd = inputModel.MapToRegisterVehicle();
+                inputModel.Customers = await GetCustomersListAsync();
+                return View("New", inputModel);
+            }
+
+            // The command is created once; POST requests are never retried.
+            RegisterVehicle cmd = RegisterVehicle.CreateFrom(inputModel);
+            try
+            {
                 await _vehicleManagementAPI.RegisterVehicle(cmd);
-                return RedirectToAction("Index");
-            }, View("Offline", new VehicleManagementOfflineViewModel()));
-        }
-        else
-        {
-            return View("New", inputModel);
-        }
+            }
+            catch (ApiException ex) when (ex.IsClientError())
+            {
+                inputModel.Error = await ex.GetProblemMessageAsync();
+                inputModel.Customers = await GetCustomersListAsync();
+                return View("New", inputModel);
+            }
+            return RedirectToAction("Index");
+        }, Offline(), _logger);
     }
 
     [HttpGet]
@@ -86,4 +95,12 @@
     {
         return View();
     }
+
+    private async Task<IEnumerable<SelectListItem>> GetCustomersListAsync()
+    {
+        var customers = await _customerManagementAPI.GetCustomers();
+        return customers.Select(c => new SelectListItem { Value = c.CustomerId, Text = c.Name });
+    }
+
+    private ViewResult Offline() => View("Offline", new VehicleManagementOfflineViewModel());
 }

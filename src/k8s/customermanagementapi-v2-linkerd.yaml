@@ -21,10 +21,14 @@ spec:
         version: "2.0"
     spec:
       containers:
+      # v2 is the same image as v1 with the LoyaltyLevel feature switched on.
+      # The version: "2.0" labels are what the service-mesh routing (canary, mirroring) selects on.
       - env:
         - name: ASPNETCORE_ENVIRONMENT
           value: Production
-        image: pitstop/customermanagementapi:2.0
+        - name: Features__LoyaltyLevel
+          value: "true"
+        image: pitstop/customermanagementapi:1.0
         imagePullPolicy: IfNotPresent
         name: customermanagementapi
         ports:

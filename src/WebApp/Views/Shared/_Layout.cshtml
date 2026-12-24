@@ -1,34 +1,29 @@
-﻿<!DOCTYPE html>
-<html>
+@inject TimeProvider TimeProvider
+<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Pitstop</title>
 
-    <link rel="stylesheet" href="https://ajax.aspnetcdn.com/ajax/bootstrap/3.3.7/css/bootstrap.min.css"
-            asp-fallback-href="~/lib/bootstrap/dist/css/bootstrap.min.css"
-            asp-fallback-test-class="sr-only" asp-fallback-test-property="position" asp-fallback-test-value="absolute" />
+    @* Bootstrap 5 and the site styles, bundled by Vite (see vite.config.js). *@
     <link rel="stylesheet" href="~/dist/css/main.min.css" asp-append-version="true" />
 </head>
 <body>
-    <nav class="navbar navbar-inverse navbar-fixed-top">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
         <div class="container">
-            <div class="navbar-header">
-                <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
-                    <span class="sr-only">Toggle navigation</span>
-                    <span class="icon-bar"></span>
-                    <span class="icon-bar"></span>
-                    <span class="icon-bar"></span>
-                </button>
-                <a asp-area="" asp-controller="Home" asp-action="Index" class="navbar-brand">Pitstop</a>
-            </div>
-            <div class="navbar-collapse collapse">
-                <ul class="nav navbar-nav">
-                    <li><a id="MainMenu.Home" asp-area="" asp-controller="Home" asp-action="Index">Home</a></li>
-                    <li><a id="MainMenu.CustomerManagement" asp-area="" asp-controller="CustomerManagement" asp-action="Index">Customer Management</a></li>
-                    <li><a id="MainMenu.VehicleManagement" asp-area="" asp-controller="VehicleManagement" asp-action="Index">Vehicle Management</a></li>
-                    <li><a id="MainMenu.WorkshopManagement" asp-area="" asp-controller="WorkshopManagement" asp-action="Index">Workshop Management</a></li>
-                    <li><a id="MainMenu.About" asp-area="" asp-controller="Home" asp-action="About">About</a></li>
+            <a asp-area="" asp-controller="Home" asp-action="Index" class="navbar-brand">Pitstop</a>
+            <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                    aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div id="mainNavbar" class="collapse navbar-collapse">
+                <ul class="navbar-nav">
+                    <li class="nav-item"><a id="MainMenu.Home" class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Home</a></li>
+                    <li class="nav-item"><a id="MainMenu.CustomerManagement" class="nav-link" asp-area="" asp-controller="CustomerManagement" asp-action="Index">Customer Management</a></li>
+                    <li class="nav-item"><a id="MainMenu.VehicleManagement" class="nav-link" asp-area="" asp-controller="VehicleManagement" asp-action="Index">Vehicle Management</a></li>
+                    <li class="nav-item"><a id="MainMenu.WorkshopManagement" class="nav-link" asp-area="" asp-controller="WorkshopManagement" asp-action="Index">Workshop Management</a></li>
+                    <li class="nav-item"><a id="MainMenu.About" class="nav-link" asp-area="" asp-controller="Home" asp-action="About">About</a></li>
                 </ul>
             </div>
         </div>
@@ -37,23 +32,12 @@
         @RenderBody()
         <hr />
         <footer>
-            <p>&copy; 2017 - @DateTime.Now.Year.ToString() Pitstop</p>
+            <p>&copy; 2017 - @TimeProvider.GetLocalNow().Year Pitstop</p>
         </footer>
     </div>
 
-    <script src="https://ajax.aspnetcdn.com/ajax/jquery/jquery-2.2.0.min.js"
-            asp-fallback-src="~/lib/jquery/dist/jquery.min.js"
-            asp-fallback-test="window.jQuery"
-            crossorigin="anonymous"
-            integrity="sha384-K+ctZQ+LL8q6tP7I94W+qzQsfRV2a+AfHIi9k8z8l9ggpc8X+Ytst4yBo/hH+8Fk">
-    </script>
-    <script src="https://ajax.aspnetcdn.com/ajax/bootstrap/3.3.7/bootstrap.min.js"
-            asp-fallback-src="~/lib/bootstrap/dist/js/bootstrap.min.js"
-            asp-fallback-test="window.jQuery && window.jQuery.fn && window.jQuery.fn.modal"
-            crossorigin="anonymous"
-            integrity="sha384-Tc5IQib027qvyjSMfHjOMaLkfuWVxZxUPnCJA7l2mCWNIpG9mGCD8wGNIcPD7Txa">
-    </script>
-    <script src="~/dist/js/main.min.js" asp-append-version="true"></script>
+    @* Vite emits ES modules (the entry points share a small runtime chunk), so the scripts load as type="module". *@
+    <script type="module" src="~/dist/js/main.min.js" asp-append-version="true"></script>
 
     @RenderSection("Scripts", required: false)
 </body>

@@ -1,0 +1,14 @@
+global using System.Net;
+global using System.Text;
+global using Microsoft.AspNetCore.Mvc;
+global using Microsoft.Extensions.Logging.Abstractions;
+global using Microsoft.VisualStudio.TestTools.UnitTesting;
+global using Moq;
+global using Pitstop.WebApp.Commands;
+global using Pitstop.WebApp.Models;
+global using Pitstop.WebApp.ViewModels;
+global using Pitstop.WebApp.Controllers;
+global using Refit;
+global using Pitstop.WebApp.RESTClients;
+global using System.ComponentModel.DataAnnotations;
+global using Pitstop.TestUtils;

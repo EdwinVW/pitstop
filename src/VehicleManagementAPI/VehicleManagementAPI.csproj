@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>    
     <AssemblyName>Pitstop.VehicleManagementAPI</AssemblyName>
-    <RootNamespace>Pitstop.VehicleManagement</RootNamespace>
+    <RootNamespace>Pitstop.VehicleManagementAPI</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
@@ -16,7 +16,6 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />  
-    <PackageReference Include="Microsoft.AspNetCore.HealthChecks" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
     <PackageReference Include="Pitstop.Infrastructure.Messaging" />
     <PackageReference Include="Swashbuckle.AspNetCore" />

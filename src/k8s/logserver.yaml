@@ -24,7 +24,7 @@ spec:
           value: "Y"
         - name: SEQ_FIRSTRUN_NOAUTHENTICATION
           value: "true"
-        image: datalust/seq:latest
+        image: datalust/seq:2025.2
         imagePullPolicy: IfNotPresent
         name: logserver
         ports:

@@ -12,7 +12,7 @@ Several services in the solution need to perform time-based processing: the `Not
 The conventional approach would be to embed a scheduled job (cron-style background task) inside each service that reacts to the passage of real time. However, this ties business logic to the system clock, makes testing harder, and risks services reacting to different logical days if their internal schedules drift.
 
 ## Decision
-A dedicated **TimeService** is introduced. It is the sole component responsible for publishing `DayHasPassed` events to the message bus. All services that need to react to the passage of time subscribe to this event rather than managing their own internal timers.
+A dedicated **TimeService** is introduced. It is the sole component responsible for publishing `DayHasPassed` events to the message bus. All services that need to react to the passage of time subscribe to this event rather than managing their own internal timers. The event carries the date that just started (`Date`), so consumers use that date instead of their own clock.
 
 ## Rationale
 Three concerns motivated this decision:

@@ -9,7 +9,7 @@ Accepted
 ## Context
 The solution includes Kubernetes manifests for deploying all services to a cluster. Beyond basic Kubernetes resources (Deployments, Services, ConfigMaps), the repository also contains Istio and Linkerd service mesh configurations, including:
 
-- Canary deployments (v1/v2 variants for CustomerManagementAPI and VehicleManagementAPI)
+- Canary deployments (v1/v2 variants of CustomerManagementAPI; v2 is the same image with the `Features:LoyaltyLevel` flag on, see [ADR-0018](0018-customermanagementapi-v2-as-feature-flag.md))
 - Traffic mirroring
 - Fault injection
 - AuthorizationPolicies and DestinationRules (Istio)

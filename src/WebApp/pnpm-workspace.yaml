@@ -1,0 +1,5 @@
+# pnpm settings for the WebApp (a single package, not a multi-package workspace).
+overrides:
+  # One jQuery for the whole dependency tree: jquery-validation-unobtrusive has its own jQuery dependency,
+  # and a second copy would make the validation plugins attach to a different jQuery instance.
+  jquery: "$jquery"

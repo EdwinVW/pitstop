@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using Pitstop.VehicleManagement.DataAccess;
+using Pitstop.VehicleManagementAPI.DataAccess;
 
 #nullable disable
 
-namespace Pitstop.VehicleManagementAPI.DataAccess
+namespace Pitstop.VehicleManagementAPI.Migrations
 {
     [DbContext(typeof(VehicleManagementDBContext))]
     [Migration("20220123135704_v1")]
@@ -23,7 +23,7 @@ namespace Pitstop.VehicleManagementAPI.DataAccess
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder, 1L, 1);
 
-            modelBuilder.Entity("Pitstop.VehicleManagement.Model.Vehicle", b =>
+            modelBuilder.Entity("Pitstop.VehicleManagementAPI.Model.Vehicle", b =>
                 {
                     b.Property<string>("LicenseNumber")
                         .HasColumnType("nvarchar(450)");

@@ -21,17 +21,23 @@
 | ID | Scenario | Measure |
 |----|----------|---------|
 | O1 | A developer wants to run the entire system locally. | Running `docker compose up` starts all services and infrastructure. The system is accessible at `http://localhost:7005` within 2 minutes. |
-| O2 | A developer wants to deploy the system on Kubernetes. | Kubernetes manifests in the `k8s/` folder can be applied to a cluster. The system starts successfully with service mesh (Istio or Linkerd) as an optional add-on. |
-| O3 | An operator wants to inspect the health of a running service. | Every API service exposes a `/hc` endpoint returning health status. Docker performs health checks every 30 seconds. |
+| O2 | A developer wants to deploy the system on Kubernetes. | Kubernetes manifests in the `src/k8s/` folder can be applied to a cluster. The system starts successfully with service mesh (Istio or Linkerd) as an optional add-on. |
+| O3 | An operator wants to inspect the health of a running service. | Every API service and the WebApp expose a `/hc` endpoint returning health status, including database connectivity for the APIs. Docker performs health checks every 30 seconds. |
+| O4 | An operator wants to know which messages failed. | Every failed message is in a `<queue>.dlq` queue, visible in the RabbitMQ management UI, and can be moved back to its queue for replay. |
 
 ### Reliability
 
 | ID | Scenario | Measure |
 |----|----------|---------|
-| R1 | SQL Server is slow to start during `docker compose up`. | Services retry database connections with exponential backoff (Polly). After SQL Server is ready, services connect successfully without manual intervention. |
-| R2 | RabbitMQ is temporarily unavailable. | Services retry message broker connections with exponential backoff. Published messages are retried up to 9 times. |
+| R1 | SQL Server is slow to start during `docker compose up`. | Docker Compose starts the services only once SQL Server reports healthy (`condition: service_healthy`). In addition, services retry database initialization at startup (Polly, 5–10 retries with a constant delay). After SQL Server is ready, services connect successfully without manual intervention. |
+| R2 | RabbitMQ is temporarily unavailable. | Services retry the broker connection up to 9 times, 5 s apart. API requests keep succeeding without waiting for the broker; their events wait in the transactional outbox and are published, in order, within the 5 s polling interval after RabbitMQ is back ([ADR-0014](../ADRs/0014-transactional-outbox.md)). No event is lost. |
 | R3 | The Customer Management API is offline when a maintenance job is being planned. | The Workshop Management bounded context operates autonomously using its local read-model (cached customer and vehicle data). |
-| R4 | The WebApp cannot reach a backend API after multiple retries. | Polly circuit-breaker triggers and the WebApp falls back to an offline page rather than showing an error to the user. |
+| R4 | The WebApp cannot reach a backend API. | GET requests are retried 3 times with exponential backoff; then the WebApp shows the module's offline page. A POST is sent once and never duplicated. There is no circuit breaker. |
+| R5 | SQL Server is down while a consumer processes an event. | The message is dead-lettered, not lost. After SQL Server is back, replaying the message from the `.dlq` produces the same result as if it had been processed the first time. |
+| R6 | The same event is delivered twice (redelivery or replay). | No duplicate rows, no error, and the read model keeps processing subsequent events. |
+| R7 | The mail server is down during the daily invoice run. | Invoices are stored but not marked as sent; they are sent on the next `DayHasPassed`. No invoice is created twice for the same jobs. |
+| R8 | One customer record is missing during the daily invoice or notification run. | That customer is logged and skipped; all other customers still get their invoice or reminder. |
+| R9 | A user submits the "plan maintenance job" form twice. | Only one job is planned; the second submit is rejected with a clear message (409). |
 
 ---
 [← Back to arc42 index](arc42.md)

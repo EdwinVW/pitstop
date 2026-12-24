@@ -1,35 +1,39 @@
 ﻿namespace Pitstop.WorkshopManagementAPI.Repositories;
 
 using Pitstop.WorkshopManagementAPI.Repositories.Model;
+using Polly.Retry;
 
 public class SqlServerWorkshopPlanningEventSourceRepository : IEventSourceRepository<WorkshopPlanning>
 {
-    private static readonly JsonSerializerSettings _serializerSettings;
-    private static readonly Dictionary<DateTime, string> _store = new Dictionary<DateTime, string>();
-    private string _connectionString;
+    private const string DATABASE_NAME = "WorkshopManagementEventStore";
+    private const int SQL_UNIQUE_CONSTRAINT_VIOLATION = 2627;
+    private const int SQL_UNIQUE_INDEX_VIOLATION = 2601;
 
-    static SqlServerWorkshopPlanningEventSourceRepository()
-    {
-        _serializerSettings = new JsonSerializerSettings();
-        _serializerSettings.Formatting = Formatting.Indented;
-        _serializerSettings.Converters.Add(new StringEnumConverter
-        {
-            NamingStrategy = new CamelCaseNamingStrategy()
-        });
-    }
+    // Retry for opening a connection during a request: covers a short database hiccup.
+    private static readonly ResiliencePipeline _openConnectionPipeline = CreateRetryPipeline(5, TimeSpan.FromSeconds(5));
 
-    public SqlServerWorkshopPlanningEventSourceRepository(string connectionString)
+    private readonly string _connectionString;
+    private readonly TimeProvider _timeProvider;
+
+    /// <remarks>
+    /// The repository is stateless apart from the connection string, so it is registered as a singleton.
+    /// The database is created by <see cref="InitializeDatabaseAsync"/>, which runs once at startup.
+    /// </remarks>
+    public SqlServerWorkshopPlanningEventSourceRepository(string connectionString, TimeProvider timeProvider)
     {
         _connectionString = connectionString;
+        _timeProvider = timeProvider;
+    }
 
-        // init db
+    /// <summary>
+    /// Create or upgrade the event store database. Call once at startup, before requests are handled.
+    /// Retries while the database server isn't available yet (e.g. while the containers start).
+    /// </summary>
+    public async Task InitializeDatabaseAsync(CancellationToken cancellationToken = default)
+    {
         Log.Information("Initialize Database");
-
-        Policy
-        .Handle<Exception>()
-        .WaitAndRetryAsync(10, r => TimeSpan.FromSeconds(10), (ex, ts) => { Log.Error("Error connecting to DB. Retrying in 10 sec."); })
-        .ExecuteAsync(InitializeDatabaseAsync)
-        .Wait();
+        await CreateRetryPipeline(10, TimeSpan.FromSeconds(10))
+            .ExecuteAsync(async _ => await CreateDatabaseAsync(), cancellationToken);
     }
 
     public async Task<WorkshopPlanning> GetByIdAsync(string aggregateId)
@@ -38,11 +42,7 @@ public class SqlServerWorkshopPlanningEventSourceRepository : IEventSourceReposi
         using (SqlConnection conn = new SqlConnection(_connectionString))
         {
             // get aggregate
-            await Policy
-                .Handle<Exception>()
-                .WaitAndRetryAsync(5, r => TimeSpan.FromSeconds(5), (ex, ts) =>
-                    { Console.WriteLine("Error connecting to DB. Retrying in 5 sec."); })
-                .ExecuteAsync(() => conn.OpenAsync());
+            await _openConnectionPipeline.ExecuteAsync(async token => await conn.OpenAsync(token));
 
             var aggregate = await conn
                    .QuerySingleOrDefaultAsync<Aggregate>(
@@ -63,23 +63,23 @@ public class SqlServerWorkshopPlanningEventSourceRepository : IEventSourceReposi
             List<Event> events = new List<Event>();
             foreach (var aggregateEvent in aggregateEvents)
             {
-                events.Add(DeserializeEventData(aggregateEvent.MessageType, aggregateEvent.EventData));
+                events.Add(EventStoreSerializer.Deserialize(aggregateEvent.MessageType, aggregateEvent.EventData));
             }
             planning = new WorkshopPlanning(DateTime.ParseExact(aggregateId, "yyyy-MM-dd", CultureInfo.InvariantCulture), events);
         }
         return planning;
     }
 
+    /// <summary>
+    /// Store the new events. They are stored as not published (<c>Published = 0</c>): the event store is the
+    /// outbox, and <see cref="SqlServerWorkshopPlanningOutboxStore"/> hands them to the outbox dispatcher.
+    /// </summary>
     public async Task SaveAsync(string aggregateId, int originalVersion, int newVersion, IEnumerable<Event> newEvents)
     {
         using (SqlConnection conn = new SqlConnection(_connectionString))
         {
             // update eventstore
-            await Policy
-                .Handle<Exception>()
-                .WaitAndRetryAsync(5, r => TimeSpan.FromSeconds(5), (ex, ts) =>
-                    { Console.WriteLine("Error connecting to DB. Retrying in 5 sec."); })
-                .ExecuteAsync(() => conn.OpenAsync());
+            await _openConnectionPipeline.ExecuteAsync(async token => await conn.OpenAsync(token));
 
             using (var transaction = conn.BeginTransaction())
             {
@@ -110,10 +110,21 @@ public class SqlServerWorkshopPlanningEventSourceRepository : IEventSourceReposi
                 else
                 {
                     // insert new aggregate
-                    affectedRows = await conn.ExecuteAsync(
-                        "insert WorkshopPlanning ([Id], [CurrentVersion]) values (@Id, @CurrentVersion)",
-                        new { Id = aggregateId, CurrentVersion = newVersion },
-                        transaction);
+                    try
+                    {
+                        affectedRows = await conn.ExecuteAsync(
+                            "insert WorkshopPlanning ([Id], [CurrentVersion]) values (@Id, @CurrentVersion)",
+                            new { Id = aggregateId, CurrentVersion = newVersion },
+                            transaction);
+                    }
+                    catch (SqlException ex) when (ex.Number is SQL_UNIQUE_CONSTRAINT_VIOLATION or SQL_UNIQUE_INDEX_VIOLATION)
+                    {
+                        // Another request created the same aggregate (e.g. the first job of a new day) between
+                        // the select above and this insert. That's a concurrency conflict, not a server error.
+                        // Disposing the transaction rolls it back.
+                        throw new ConcurrencyException(
+                            $"Aggregate {aggregateId} was created by another request.", ex);
+                    }
                 }
 
                 // check concurrency
@@ -123,21 +134,23 @@ public class SqlServerWorkshopPlanningEventSourceRepository : IEventSourceReposi
                     throw new ConcurrencyException();
                 }
 
-                // store events
+                // store events (unpublished, in the same transaction as the aggregate)
                 int eventVersion = originalVersion;
                 foreach (var e in newEvents)
                 {
                     eventVersion++;
                     await conn.ExecuteAsync(
-                        @"insert WorkshopPlanningEvent ([Id], [Version], [Timestamp], [MessageType], [EventData])
-                              values (@Id, @NewVersion, @Timestamp, @MessageType,@EventData);",
+                        @"insert WorkshopPlanningEvent ([Id], [Version], [Timestamp], [MessageType], [EventData], [Published])
+                              values (@Id, @NewVersion, @Timestamp, @MessageType, @EventData, 0);",
                         new
                         {
                             Id = aggregateId,
                             NewVersion = eventVersion,
-                            Timestamp = DateTime.Now,
+                            // UTC: the outbox dispatcher orders by Timestamp, and local time repeats an hour
+                            // when daylight saving time ends.
+                            Timestamp = _timeProvider.GetUtcNow().UtcDateTime,
                             MessageType = e.MessageType,
-                            EventData = SerializeEventData(e)
+                            EventData = EventStoreSerializer.Serialize(e)
                         }, transaction);
                 }
 
@@ -147,16 +160,17 @@ public class SqlServerWorkshopPlanningEventSourceRepository : IEventSourceReposi
         }
     }
 
-    private async Task InitializeDatabaseAsync()
+    private async Task CreateDatabaseAsync()
     {
         // init db
-        using (SqlConnection conn = new SqlConnection(_connectionString.Replace("WorkshopManagementEventStore", "master")))
+        var masterConnectionString = new SqlConnectionStringBuilder(_connectionString) { InitialCatalog = "master" };
+        using (SqlConnection conn = new SqlConnection(masterConnectionString.ConnectionString))
         {
             await conn.OpenAsync();
 
             // create database
-            string sql = "IF NOT EXISTS(SELECT * FROM master.sys.databases WHERE name='WorkshopManagementEventStore') CREATE DATABASE WorkshopManagementEventStore;";
-            conn.Execute(sql);
+            string sql = $"IF NOT EXISTS(SELECT * FROM master.sys.databases WHERE name='{DATABASE_NAME}') CREATE DATABASE {DATABASE_NAME};";
+            await conn.ExecuteAsync(sql);
         }
 
         // create tables
@@ -177,51 +191,52 @@ public class SqlServerWorkshopPlanningEventSourceRepository : IEventSourceReposi
                         [Version] int NOT NULL,
                         [Timestamp] datetime2(7) NOT NULL,
                         [MessageType] varchar(75) NOT NULL,
-                        [EventData] text,
+                        [EventData] nvarchar(max),
                     PRIMARY KEY([Id], [Version]));";
-            conn.Execute(sql);
+            await conn.ExecuteAsync(sql);
+
+            // Upgrade event stores created by an earlier version: 'text' is deprecated and not Unicode.
+            // No-op once the column is nvarchar.
+            sql = @"
+                    IF EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+                        WHERE TABLE_NAME = 'WorkshopPlanningEvent' AND COLUMN_NAME = 'EventData' AND DATA_TYPE <> 'nvarchar')
+                    ALTER TABLE WorkshopPlanningEvent ALTER COLUMN [EventData] nvarchar(max) NULL;";
+            await conn.ExecuteAsync(sql);
+
+            // Outbox marker. Existing events get 1 (WITH VALUES): they were published (or lost) by an earlier
+            // version, and publishing the whole history again would make consumers process old events a second
+            // time. New events are inserted with 0 explicitly. No-op once the column exists.
+            sql = @"
+                    IF COL_LENGTH('WorkshopPlanningEvent', 'Published') IS NULL
+                    ALTER TABLE WorkshopPlanningEvent
+                        ADD [Published] bit NOT NULL CONSTRAINT DF_WorkshopPlanningEvent_Published DEFAULT 1 WITH VALUES;";
+            await conn.ExecuteAsync(sql);
+
+            // A separate batch: SQL Server compiles a batch as a whole, so it can't reference the column that the
+            // previous statement adds. The filtered index keeps the outbox query cheap however large the store gets.
+            sql = @"
+                    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_WorkshopPlanningEvent_Unpublished')
+                    CREATE INDEX IX_WorkshopPlanningEvent_Unpublished
+                        ON WorkshopPlanningEvent ([Timestamp], [Id], [Version])
+                        WHERE [Published] = 0;";
+            await conn.ExecuteAsync(sql);
         }
     }
 
-    /// <summary>
-    /// Get events for a certain aggregate.
-    /// </summary>
-    /// <param name="planningId">The id of the planning.</param>
-    /// <param name="conn">The SQL connection to use.</param>
-    /// <returns></returns>
-    private async Task<IEnumerable<Event>> GetAggregateEvents(string planningId, SqlConnection conn)
+    private static ResiliencePipeline CreateRetryPipeline(int maxRetryAttempts, TimeSpan delay)
     {
-        IEnumerable<AggregateEvent> aggregateEvents = await conn
-            .QueryAsync<AggregateEvent>(
-                "select * from WorkshopPlanningEvent where Id = @Id order by [Version]",
-                new { Id = planningId });
-
-        List<Event> events = new List<Event>();
-        foreach (var aggregateEvent in aggregateEvents)
-        {
-            events.Add(DeserializeEventData(aggregateEvent.MessageType, aggregateEvent.EventData));
-        }
-        return events;
-    }
-
-    /// <summary>
-    /// Serialize event-data to JSON.
-    /// </summary>
-    /// <param name="eventData">The event-data to serialize.</param>
-    private string SerializeEventData(Event eventData)
-    {
-        return JsonConvert.SerializeObject(eventData, _serializerSettings);
-    }
-
-    /// <summary>
-    /// Deserialize event-data from JSON.
-    /// </summary>
-    /// <param name="messageType">The message-type of the event.</param>
-    /// <param name="eventData">The event-data JSON to deserialize.</param>
-    private Event DeserializeEventData(string messageType, string eventData)
-    {
-        Type eventType = Type.GetType($"Pitstop.WorkshopManagementAPI.Events.{messageType}");
-        JObject obj = JsonConvert.DeserializeObject<JObject>(eventData, _serializerSettings);
-        return obj.ToObject(eventType) as Event;
+        return new ResiliencePipelineBuilder()
+            .AddRetry(new RetryStrategyOptions
+            {
+                MaxRetryAttempts = maxRetryAttempts,
+                Delay = delay,
+                BackoffType = DelayBackoffType.Constant,
+                OnRetry = args =>
+                {
+                    Log.Error(args.Outcome.Exception, "Error connecting to DB. Retrying in {Delay}.", delay);
+                    return default;
+                }
+            })
+            .Build();
     }
 }

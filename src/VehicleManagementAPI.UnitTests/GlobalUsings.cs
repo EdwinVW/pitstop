@@ -1,0 +1,14 @@
+﻿global using Microsoft.AspNetCore.Http;
+global using Microsoft.AspNetCore.Mvc;
+global using Microsoft.Data.Sqlite;
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.VisualStudio.TestTools.UnitTesting;
+global using Moq;
+global using Pitstop.Infrastructure.Messaging;
+global using Pitstop.Infrastructure.Messaging.Outbox;
+global using Pitstop.VehicleManagementAPI.Commands;
+global using Pitstop.VehicleManagementAPI.Controllers;
+global using Pitstop.VehicleManagementAPI.DataAccess;
+global using Pitstop.VehicleManagementAPI.Events;
+global using Pitstop.VehicleManagementAPI.Model;
+global using Newtonsoft.Json.Linq;

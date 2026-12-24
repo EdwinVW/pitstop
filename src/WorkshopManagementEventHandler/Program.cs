@@ -4,18 +4,9 @@
     {
         services.UseRabbitMQMessageHandler(hostContext.Configuration);
 
-        services.AddTransient<WorkshopManagementDBContext>((svc) =>
-        {
-            var sqlConnectionString = hostContext.Configuration.GetConnectionString("WorkshopManagementCN");
-            var dbContextOptions = new DbContextOptionsBuilder<WorkshopManagementDBContext>()
-                .UseSqlServer(sqlConnectionString)
-                .Options;
-            var dbContext = new WorkshopManagementDBContext(dbContextOptions);
-
-            DBInitializer.Initialize(dbContext);
-
-            return dbContext;
-        });
+        // A factory (singleton) instead of a DbContext: the worker creates a short-lived context per message.
+        var sqlConnectionString = hostContext.Configuration.GetConnectionString("WorkshopManagementCN");
+        services.AddDbContextFactory<WorkshopManagementDBContext>(options => options.UseSqlServer(sqlConnectionString));
 
         services.AddHostedService<EventHandlerWorker>();
     })
@@ -25,5 +16,8 @@
     })
     .UseConsoleLifetime()
     .Build();
+
+// Migrate the database once, before the worker starts handling messages.
+await DBInitializer.InitializeAsync(host.Services.GetRequiredService<IDbContextFactory<WorkshopManagementDBContext>>());
 
 await host.RunAsync();

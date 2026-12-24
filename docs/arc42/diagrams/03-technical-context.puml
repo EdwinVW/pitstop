@@ -1,5 +1,5 @@
 @startuml 03-technical-context
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+!include <C4/C4_Container>
 
 title Technical Context — Pitstop System
 
@@ -22,7 +22,8 @@ System_Boundary(pitstop, "Pitstop System") {
     Container(workshopeh, "Workshop Mgmt Event Handler", ".NET Worker", "Builds read-model from events")
     Container(notification, "Notification Service", ".NET Worker", "Sends daily maintenance reminders")
     Container(invoice, "Invoice Service", ".NET Worker", "Generates and emails invoices")
-    Container(auditlog, "Auditlog Service", ".NET Worker", "Persists all events for audit")
+    Container(auditlog, "Auditlog Service", ".NET Worker", "Appends all events to the audit log")
+    ContainerDb(auditfiles, "Audit log files", "Volume", "Daily text files in /var/log/pitstop/auditlog")
 }
 
 ' User -> WebApp -> APIs
@@ -51,7 +52,7 @@ Rel(rabbitmq, auditlog, "Delivers events", "AMQP")
 Rel(workshopeh, sqlserver, "Reads/Writes", "TCP/TDS")
 Rel(notification, sqlserver, "Reads/Writes", "TCP/TDS")
 Rel(invoice, sqlserver, "Reads/Writes", "TCP/TDS")
-Rel(auditlog, sqlserver, "Reads/Writes", "TCP/TDS")
+Rel(auditlog, auditfiles, "Appends", "File I/O")
 
 ' TimeService -> RabbitMQ
 Rel(timeservice, rabbitmq, "Publishes events", "AMQP")

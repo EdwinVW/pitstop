@@ -1,4 +1,4 @@
-﻿namespace Pitstop.VehicleManagement.Commands;
+﻿namespace Pitstop.VehicleManagementAPI.Commands;
 
 public class RegisterVehicle : Command
 {

@@ -2,9 +2,11 @@
 
 public class RabbitMQMessageHandler : IMessageHandler
 {
+    public const ushort DEFAULT_PREFETCH_COUNT = 10;
     private const int DEFAULT_PORT = 5672;
     private const string DEFAULT_VIRTUAL_HOST = "/";
-    
+    private const string MESSAGE_TYPE_HEADER = "MessageType";
+
     private readonly List<string> _hosts;
     private readonly string _username;
     private readonly string _virtualHost;
@@ -13,6 +15,7 @@ public class RabbitMQMessageHandler : IMessageHandler
     private readonly string _queueName;
     private readonly string _routingKey;
     private readonly int _port;
+    private readonly ushort _prefetchCount;
     private IConnection _connection;
     private IChannel _channel;
     private AsyncEventingBasicConsumer _consumer;
@@ -53,8 +56,9 @@ public class RabbitMQMessageHandler : IMessageHandler
     {
     }
 
+    /// <param name="prefetchCount">Maximum number of unacknowledged messages the broker delivers to this consumer.</param>
     public RabbitMQMessageHandler(IEnumerable<string> hosts, string virtualHost, string username, string password, 
-        string exchange, string queueName, string routingKey, int port)
+        string exchange, string queueName, string routingKey, int port, ushort prefetchCount = DEFAULT_PREFETCH_COUNT)
     {
         _hosts = [.. hosts];
         _virtualHost = virtualHost;
@@ -64,6 +68,7 @@ public class RabbitMQMessageHandler : IMessageHandler
         _exchange = exchange;
         _queueName = queueName;
         _routingKey = routingKey;
+        _prefetchCount = prefetchCount;
 
         var logMessage = new StringBuilder();
         logMessage.AppendLine("Create RabbitMQ message-handler instance using config:");
@@ -74,7 +79,9 @@ public class RabbitMQMessageHandler : IMessageHandler
         logMessage.AppendLine($" - Password: {new string('*', _password.Length)}");
         logMessage.AppendLine($" - Exchange: {_exchange}");
         logMessage.AppendLine($" - Queue: {_queueName}");
-        logMessage.Append($" - RoutingKey: {_routingKey}");
+        logMessage.AppendLine($" - RoutingKey: {_routingKey}");
+        logMessage.AppendLine($" - PrefetchCount: {_prefetchCount}");
+        logMessage.Append($" - DeadLetterQueue: {GetDeadLetterQueueName(_queueName)}");
         Log.Information(logMessage.ToString());
     }
 
@@ -127,11 +134,8 @@ public class RabbitMQMessageHandler : IMessageHandler
             };
             _connection = await factory.CreateConnectionAsync(_hosts, cancellationToken);
             _channel = await _connection.CreateChannelAsync(cancellationToken: cancellationToken);
-            await _channel.ExchangeDeclareAsync(_exchange, "fanout", durable: true, autoDelete: false,
-                cancellationToken: cancellationToken);
-            await _channel.QueueDeclareAsync(_queueName, durable: true, autoDelete: false, exclusive: false,
-                cancellationToken: cancellationToken);
-            await _channel.QueueBindAsync(_queueName, _exchange, _routingKey, cancellationToken: cancellationToken);
+            await DeclareTopologyAsync(_channel, _exchange, _queueName, _routingKey, _prefetchCount,
+                cancellationToken);
             _consumer = new AsyncEventingBasicConsumer(_channel);
             _consumer.ReceivedAsync += Consumer_Received;
             _consumerTag = await _channel.BasicConsumeAsync(_queueName, autoAck: false, consumer: _consumer, cancellationToken: cancellationToken);
@@ -162,23 +166,117 @@ public class RabbitMQMessageHandler : IMessageHandler
         _consumerTag = null;
     }
 
-    private async Task Consumer_Received(object sender, BasicDeliverEventArgs ea)
+    private Task Consumer_Received(object sender, BasicDeliverEventArgs ea)
     {
-        if (await HandleEvent(ea))
+        return HandleDeliveryAsync(_channel, _callback, ea.DeliveryTag, ea.BasicProperties, ea.Body,
+            ea.CancellationToken);
+    }
+
+    /// <summary>
+    /// Name of the dead-letter exchange for the specified queue.
+    /// </summary>
+    public static string GetDeadLetterExchangeName(string queueName) => $"{queueName}.dlx";
+
+    /// <summary>
+    /// Name of the dead-letter queue for the specified queue. Messages that could not be handled end up here.
+    /// </summary>
+    public static string GetDeadLetterQueueName(string queueName) => $"{queueName}.dlq";
+
+    /// <summary>
+    /// Declare the exchange, the queue with its dead-letter exchange and dead-letter queue, the binding and the prefetch.
+    /// </summary>
+    /// <remarks>
+    /// The queue's dead-letter argument can't be added to an existing queue: RabbitMQ refuses a redeclare with
+    /// different arguments (PRECONDITION_FAILED). Queues created by an earlier version must be deleted once.
+    /// </remarks>
+    internal static async Task DeclareTopologyAsync(IChannel channel, string exchange, string queueName,
+        string routingKey, ushort prefetchCount, CancellationToken cancellationToken)
+    {
+        string deadLetterExchange = GetDeadLetterExchangeName(queueName);
+        string deadLetterQueue = GetDeadLetterQueueName(queueName);
+
+        // Dead-letter exchange + queue. Fanout, so the original routing key of a dead-lettered message doesn't matter.
+        await channel.ExchangeDeclareAsync(deadLetterExchange, ExchangeType.Fanout, durable: true, autoDelete: false,
+            arguments: null, passive: false, noWait: false, cancellationToken: cancellationToken);
+        await channel.QueueDeclareAsync(deadLetterQueue, durable: true, exclusive: false, autoDelete: false,
+            arguments: null, passive: false, noWait: false, cancellationToken: cancellationToken);
+        await channel.QueueBindAsync(deadLetterQueue, deadLetterExchange, "", arguments: null, noWait: false,
+            cancellationToken: cancellationToken);
+
+        // Main exchange + queue. Rejected messages (nack without requeue) go to the dead-letter exchange.
+        await channel.ExchangeDeclareAsync(exchange, ExchangeType.Fanout, durable: true, autoDelete: false,
+            arguments: null, passive: false, noWait: false, cancellationToken: cancellationToken);
+        var queueArguments = new Dictionary<string, object> { { "x-dead-letter-exchange", deadLetterExchange } };
+        await channel.QueueDeclareAsync(queueName, durable: true, exclusive: false, autoDelete: false,
+            arguments: queueArguments, passive: false, noWait: false, cancellationToken: cancellationToken);
+        await channel.QueueBindAsync(queueName, exchange, routingKey, arguments: null, noWait: false,
+            cancellationToken: cancellationToken);
+
+        // Limit the number of unacknowledged messages pushed to this consumer.
+        await channel.BasicQosAsync(prefetchSize: 0, prefetchCount: prefetchCount, global: false,
+            cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// Pass a received message to the callback and settle it: ack when the callback returns true,
+    /// otherwise nack without requeue so the message moves to the dead-letter queue.
+    /// </summary>
+    /// <remarks>
+    /// A message is never left unsettled: an unsettled message blocks a prefetch slot until the channel closes.
+    /// </remarks>
+    internal static async Task HandleDeliveryAsync(IChannel channel, IMessageHandlerCallback callback,
+        ulong deliveryTag, IReadOnlyBasicProperties properties, ReadOnlyMemory<byte> body,
+        CancellationToken cancellationToken)
+    {
+        string messageType = GetMessageType(properties);
+        bool handled = false;
+
+        if (messageType == null)
         {
-            await _channel.BasicAckAsync(ea.DeliveryTag, false);
+            Log.Error("Received message without a '{Header}' header. Message is dead-lettered.", MESSAGE_TYPE_HEADER);
+        }
+        else
+        {
+            try
+            {
+                string message = Encoding.UTF8.GetString(body.Span);
+                handled = await callback.HandleMessageAsync(messageType, message);
+                if (!handled)
+                {
+                    Log.Warning("Message of type {MessageType} was not handled. Message is dead-lettered.", messageType);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Error while handling message of type {MessageType}. Message is dead-lettered.",
+                    messageType);
+            }
+        }
+
+        if (handled)
+        {
+            await channel.BasicAckAsync(deliveryTag, multiple: false, cancellationToken);
+        }
+        else
+        {
+            await channel.BasicNackAsync(deliveryTag, multiple: false, requeue: false, cancellationToken);
         }
     }
 
-    private Task<bool> HandleEvent(BasicDeliverEventArgs ea)
+    private static string GetMessageType(IReadOnlyBasicProperties properties)
     {
-        // determine message type
-        string messageType = Encoding.UTF8.GetString((byte[])ea.BasicProperties.Headers["MessageType"]);
+        if (properties?.Headers == null ||
+            !properties.Headers.TryGetValue(MESSAGE_TYPE_HEADER, out object value))
+        {
+            return null;
+        }
 
-        // get body
-        string body = Encoding.UTF8.GetString(ea.Body.ToArray());
-
-        // call callback to handle the message
-        return _callback.HandleMessageAsync(messageType, body);
+        // Header values arrive from the broker as UTF-8 bytes.
+        return value switch
+        {
+            byte[] bytes => Encoding.UTF8.GetString(bytes),
+            string text => text,
+            _ => null
+        };
     }
 }

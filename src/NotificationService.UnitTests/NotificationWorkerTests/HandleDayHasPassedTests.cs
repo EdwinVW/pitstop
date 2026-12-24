@@ -1,4 +1,4 @@
-namespace NotificationService.UnitTests.NotificationWorkerTests;
+namespace Pitstop.NotificationService.UnitTests.NotificationWorkerTests;
 
 [TestClass]
 public class HandleDayHasPassedTests
@@ -17,7 +17,7 @@ public class HandleDayHasPassedTests
             .Setup(r => r.GetMaintenanceJobsForTodayAsync(It.IsAny<DateTime>()))
             .ReturnsAsync(Enumerable.Empty<MaintenanceJob>());
 
-        NotificationWorker sut = new NotificationWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        NotificationWorker sut = new NotificationWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("DayHasPassed", json);
@@ -70,7 +70,7 @@ public class HandleDayHasPassedTests
                     body.Contains(job.Description))))
             .Returns(Task.CompletedTask);
 
-        NotificationWorker sut = new NotificationWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        NotificationWorker sut = new NotificationWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("DayHasPassed", json);
@@ -129,7 +129,7 @@ public class HandleDayHasPassedTests
                     body.Contains(job2.LicenseNumber))))
             .Returns(Task.CompletedTask);
 
-        NotificationWorker sut = new NotificationWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        NotificationWorker sut = new NotificationWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("DayHasPassed", json);
@@ -195,7 +195,7 @@ public class HandleDayHasPassedTests
                 It.IsAny<string>()))
             .Returns(Task.CompletedTask);
 
-        NotificationWorker sut = new NotificationWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        NotificationWorker sut = new NotificationWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("DayHasPassed", json);

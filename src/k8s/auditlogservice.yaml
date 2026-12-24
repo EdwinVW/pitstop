@@ -1,3 +1,20 @@
+# Keeps the audit log when the pod is recreated. Uses the cluster's default storage class.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: auditlogservice
+  name: auditlog-pvc
+  namespace: pitstop
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -12,6 +29,9 @@ spec:
     matchLabels:
       app: auditlogservice
       version: "1.0"
+  # Recreate: the ReadWriteOnce volume can only be attached to one pod at a time.
+  strategy:
+    type: Recreate
   template:
     metadata:
       labels:
@@ -25,5 +45,13 @@ spec:
         image: pitstop/auditlogservice:1.0
         imagePullPolicy: IfNotPresent
         name: auditlogservice
+        volumeMounts:
+        # Same path as Auditlog:path in appsettings.Production.json (and the docker-compose volume).
+        - name: auditlog
+          mountPath: /var/log/pitstop/auditlog
       restartPolicy: Always
+      volumes:
+      - name: auditlog
+        persistentVolumeClaim:
+          claimName: auditlog-pvc
 

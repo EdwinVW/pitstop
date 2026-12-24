@@ -3,17 +3,22 @@ actor "Garage Employee" as Employee
 participant WebApp
 participant "Customer Mgmt API" as API
 database "SQL Server" as DB
+participant "Outbox Dispatcher" as D
 queue "RabbitMQ" as MQ
 participant "Workshop Mgmt\nEvent Handler" as EH
 participant "Notification\nService" as NS
 
 Employee -> WebApp : Submit customer form
 WebApp -> API : RegisterCustomer (HTTP POST)
-API -> DB : Persist customer
+API -> DB : Persist customer + CustomerRegistered\noutbox message (one transaction)
 DB --> API : OK
-API -> MQ : Publish CustomerRegistered
-API --> WebApp : 200 OK
+API ->> D : Signal (wake up)
+API --> WebApp : 201 Created
 WebApp --> Employee : Confirmation page
+
+D -> DB : Get pending outbox messages
+D -> MQ : Publish CustomerRegistered
+D -> DB : Delete published outbox message
 
 MQ ->> EH : Deliver CustomerRegistered
 EH -> EH : Cache customer data in read-model

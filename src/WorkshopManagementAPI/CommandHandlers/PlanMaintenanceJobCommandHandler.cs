@@ -1,13 +1,13 @@
-namespace Pitstop.WorkshopManagementAPI.CommandHandlers;
+﻿namespace Pitstop.WorkshopManagementAPI.CommandHandlers;
 
 public class PlanMaintenanceJobCommandHandler : IPlanMaintenanceJobCommandHandler
 {
-    IMessagePublisher _messagePublisher;
-    IEventSourceRepository<WorkshopPlanning> _planningRepo;
+    private readonly IOutboxSignal _outboxSignal;
+    private readonly IEventSourceRepository<WorkshopPlanning> _planningRepo;
 
-    public PlanMaintenanceJobCommandHandler(IMessagePublisher messagePublisher, IEventSourceRepository<WorkshopPlanning> planningRepo)
+    public PlanMaintenanceJobCommandHandler(IOutboxSignal outboxSignal, IEventSourceRepository<WorkshopPlanning> planningRepo)
     {
-        _messagePublisher = messagePublisher;
+        _outboxSignal = outboxSignal;
         _planningRepo = planningRepo;
     }
 
@@ -24,16 +24,13 @@ public class PlanMaintenanceJobCommandHandler : IPlanMaintenanceJobCommandHandle
         // handle command
         planning.PlanMaintenanceJob(command);
 
-        // persist
+        // persist: the event store is the outbox, so the events are published by the outbox dispatcher
         IEnumerable<Event> events = planning.GetEvents();
         await _planningRepo.SaveAsync(
             planning.Id, planning.OriginalVersion, planning.Version, events);
 
-        // publish event
-        foreach (var e in events)
-        {
-            await _messagePublisher.PublishMessageAsync(e.MessageType, e, "");
-        }
+        // wake up the dispatcher, so the events are published right away
+        _outboxSignal.Notify();
 
         // return result
         return planning;

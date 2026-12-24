@@ -6,10 +6,12 @@ public class WorkshopManagementFinishViewModel
 
     public DateTime Date { get; set; }
 
+    [Required]
     [Display(Name = "Started at")]
     [DataType(DataType.Time)]
     public DateTime? ActualStartTime { get; set; }
 
+    [Required]
     [Display(Name = "Completed at")]
     [DataType(DataType.Time)]
     public DateTime? ActualEndTime { get; set; }

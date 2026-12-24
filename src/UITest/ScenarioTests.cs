@@ -3,18 +3,18 @@ namespace Pitstop.UITest;
 [TestClass]
 public class ScenarioTests
 {
-    string _testrunId;
-    PitstopApp _pitstopApp;
-    string _licenseNumber;
-    string _customerName;
-    string _address;
-    string _city;
-    string _postalCode;
-    string _phoneNumber;
-    string _email;
-    string _vehicleBrand;
-    string _vehicleModel;
-    string _jobDescription;
+    private string _testrunId;
+    private PitstopApp _pitstopApp;
+    private string _licenseNumber;
+    private string _customerName;
+    private string _address;
+    private string _city;
+    private string _postalCode;
+    private string _phoneNumber;
+    private string _email;
+    private string _vehicleBrand;
+    private string _vehicleModel;
+    private string _jobDescription;
 
     [TestInitialize]
     public async Task Initialize()

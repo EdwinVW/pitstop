@@ -1,12 +1,56 @@
-# Pitstop.Infrastructure.Messaging library
+﻿# Pitstop.Infrastructure.Messaging library
 This library contains helper-classes for working with messaging within the Pitstop sample solution. It contains the following items:
 
 - The base-classes for Commands and Events.
 - Interfaces that abstract functionality to publish and consume messages using a message-broker. 
 - Implementations for the interfaces that use RabbitMQ as message-broker.
 - A helper class (_MessageSerializer_) for serializing and deserializing commands and events to and from JSON.
+- A transactional outbox dispatcher (namespace `Pitstop.Infrastructure.Messaging.Outbox`).
+
+## Handling failed messages
+
+The message-handler settles every message it receives:
+
+- The callback returns `true`: the message is acknowledged and removed from the queue.
+- The callback returns `false`, throws an exception, or the message has no `MessageType` header: the message is rejected without requeue. RabbitMQ moves it to the dead-letter queue `<queue>.dlq` (via the dead-letter exchange `<queue>.dlx`). The handler declares both itself.
+
+Messages in a dead-letter queue stay there until someone looks at them. To replay one, move it back to the original queue, for example with the *Move messages* option of the RabbitMQ management UI (requires the shovel plugin).
+
+The optional `PrefetchCount` setting in the `RabbitMQHandler` config-section limits the number of unacknowledged messages the broker delivers to the handler at a time (default: 10).
+
+## Transactional outbox
+
+Saving data and then publishing an event is a dual write: when the publish fails, the data is stored but the event is lost. With the outbox, the application stores the event in its own database, in the same transaction as the data. The `OutboxDispatcher` publishes it afterwards.
+
+To use it:
+
+1. Implement `IOutboxStore` on your database: `GetPendingAsync` returns the unpublished messages in publish order, `MarkPublishedAsync` marks one as published (or deletes it).
+2. Register a publisher and the outbox:
+   ```csharp
+   builder.Services.UseRabbitMQMessagePublisher(builder.Configuration);
+   builder.Services.AddOutbox(sp => new MyOutboxStore(sp.GetRequiredService<MyDbContext>()));
+   ```
+3. Store the event with the data, and call `IOutboxSignal.Notify()` after the commit.
+
+Things to know:
+
+- The dispatcher runs a cycle right after a signal, and otherwise every polling interval (default 5 seconds; the optional `pollingInterval` parameter of `AddOutbox`). The interval picks up messages whose signal was missed, e.g. after a restart or a broker outage.
+- The store is resolved in its own DI scope per cycle, so it can depend on scoped services such as an EF `DbContext`.
+- A cycle stops at the first message that fails to publish, so a later message is never published before an earlier one. The rest is retried in the next cycle.
+- Delivery is **at-least-once**. A crash between the publish and `MarkPublishedAsync`, or two instances of the application on one database, can publish a message twice. Consumers must be idempotent.
 
 ## Release notes
+
+### Version 7.0.0
+- [**Breaking**] Failed messages are dead-lettered. The message-handler nacks (without requeue) a message when the callback returns `false` or throws, or when the `MessageType` header is missing. Before, such a message was never acknowledged and stayed unacked until the channel closed.
+- [**Breaking**] The handler declares a dead-letter exchange (`<queue>.dlx`) and dead-letter queue (`<queue>.dlq`) and declares the queue with the `x-dead-letter-exchange` argument. **Migration:** RabbitMQ refuses to redeclare an existing queue with different arguments (`PRECONDITION_FAILED`), so delete the existing queues of all consumers once before starting this version (management UI or `rabbitmqadmin delete queue name=<queue>`). Messages still in those queues are lost.
+- [**Breaking**] `UseRabbitMQMessageHandler` and `UseRabbitMQMessagePublisher` register a singleton instead of a transient instance. The publisher keeps one connection open for the lifetime of the application.
+- [**Breaking**] `RabbitMQMessagePublisher` implements `IAsyncDisposable` and no longer has a finalizer. Dispose it (the DI container does this) to close the connection.
+- Add the optional `PrefetchCount` setting (default 10), applied with `BasicQos`.
+- Each registration keeps its own settings, so one application can register both a handler and a publisher with different settings.
+- Add `Configuration.ReadSettings`, which returns the parsed settings as a `RabbitMQSettings` record.
+- Concurrent publishes on one publisher are serialized, so the publisher is safe to use from multiple threads.
+- Add a transactional outbox: `IOutboxStore`, `IOutboxSignal`, `OutboxDispatcher` and `AddOutbox` (see *Transactional outbox*). No new package dependencies.
 
 ### Version 6.0.0
 - [**Breaking**] Make RabbitMQ MessageHandler and MessagePublisher Start and Stop methods asynchronous and handle exceptions properly.

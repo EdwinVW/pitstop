@@ -1,4 +1,4 @@
-namespace WorkshopManagement.UnitTests.DomainTests;
+namespace Pitstop.WorkshopManagement.UnitTests.DomainTests;
 
 internal class TestValue : ValueObject
 {

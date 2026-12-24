@@ -18,3 +18,12 @@
 10. [Quality Requirements](10-quality-requirements.md)
 11. [Risks and Technical Debt](11-risks-and-technical-debt.md)
 12. [Glossary](12-glossary.md)
+
+## Related Documents
+
+- [Architecture Decision Records](../ADRs/) — the reasoning behind the decisions summarized in [chapter 9](09-architecture-decisions.md).
+- [Infrastructure.Messaging README](../../src/Infrastructure.Messaging/README.md) — dead-lettering, transactional outbox and release notes of the messaging library.
+- [Infrastructure.Messaging DEVELOPMENT](../../src/Infrastructure.Messaging/DEVELOPMENT.md) — local package mode for testing a library change in the solution.
+- [WebApp README](../../src/WebApp/README.md) — front-end build with pnpm and Vite.
+
+> **Diagrams:** the PNG files in `img/` are rendered from the PlantUML sources in `diagrams/`. After changing a `.puml` file, re-render its PNG (for example with the PlantUML VS Code extension or `plantuml -tpng`).

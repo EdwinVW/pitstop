@@ -1,5 +1,5 @@
 @startuml 05-building-blocks-L3
-!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+!include <C4/C4_Component>
 
 title Workshop Management API — Internal Structure (Level 3)
 
@@ -9,7 +9,9 @@ Container_Boundary(api, "Workshop Management API") {
     Component(aggregate, "WorkshopPlanning Aggregate", "DDD Aggregate Root", "Encapsulates business rules, handles commands by producing events")
     Component(esrepo, "Event Source Repository", "Dapper / SQL Server", "Reads/writes events from WorkshopManagementEventStore")
     Component(refdata, "Ref Data Repository", "Dapper / SQL Server", "Reads cached Customer and Vehicle data")
-    Component(publisher, "Message Publisher", "RabbitMQ", "Publishes domain events to the message broker")
+    Component(eventtypes, "Event Type Registry", "C# (EventTypes)", "Maps stored message types to event classes")
+    Component(outboxstore, "Outbox Store", "Dapper / SQL Server", "Reads unpublished events, marks them as published")
+    Component(dispatcher, "Outbox Dispatcher", "Infrastructure.Messaging (hosted service)", "Publishes pending events in order, after a signal or every 5 s")
 }
 
 Container_Boundary(infra, "Infrastructure") {
@@ -22,11 +24,14 @@ Rel(controllers, cmdhandlers, "Delegates commands")
 Rel(cmdhandlers, aggregate, "Loads and executes on aggregate")
 Rel(cmdhandlers, esrepo, "Load/store events")
 Rel(cmdhandlers, refdata, "Read reference data")
-Rel(cmdhandlers, publisher, "Publish new events")
+Rel(cmdhandlers, dispatcher, "Signal after commit")
+Rel(esrepo, eventtypes, "Resolve event types")
+Rel(dispatcher, outboxstore, "Get pending / mark published")
 
-Rel(esrepo, eventstore, "Reads/Writes", "TCP/TDS")
+Rel(esrepo, eventstore, "Reads/Writes (new events: Published = 0)", "TCP/TDS")
+Rel(outboxstore, eventstore, "Reads/Writes", "TCP/TDS")
 Rel(refdata, readmodel, "Reads", "TCP/TDS")
-Rel(publisher, rabbitmq, "Publishes", "AMQP")
+Rel(dispatcher, rabbitmq, "Publishes", "AMQP")
 
 LAYOUT_WITH_LEGEND()
 @enduml

@@ -1,4 +1,4 @@
-﻿@model Pitstop.WebApp.ViewModels.WorkshopManagementFinishViewModel
+@model Pitstop.WebApp.ViewModels.WorkshopManagementFinishViewModel
 @{
     ViewData["Title"] = "Finish Maintenance job";
 }
@@ -10,25 +10,24 @@
 <h3 id="PageTitle">Workshop Management - finish maintenance job</h3>
 
 <form asp-controller="WorkshopManagement" asp-action="FinishMaintenanceJob" method="post">
-    <div class="form-group">
-        <label asp-for="ActualStartTime"></label>
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="mb-3">
+        <label asp-for="ActualStartTime" class="form-label"></label>
         <input asp-for="ActualStartTime" type="text" class="form-control" />
         <span asp-validation-for="ActualStartTime" class="text-danger"></span>
     </div>
-    <div class="form-group">
-        <label asp-for="ActualEndTime"></label>
+    <div class="mb-3">
+        <label asp-for="ActualEndTime" class="form-label"></label>
         <input asp-for="ActualEndTime" type="text" class="form-control" />
         <span asp-validation-for="ActualEndTime" class="text-danger"></span>
     </div>
-    <div class="form-group">
-        <label asp-for="Notes"></label>
+    <div class="mb-3">
+        <label asp-for="Notes" class="form-label"></label>
         <input asp-for="Notes" type="text" class="form-control" />
         <span asp-validation-for="Notes" class="text-danger"></span>
     </div>
     <input asp-for="Date" type="hidden" />
     <input asp-for="Id" type="hidden" />
-    <span><button id="CompleteButton" type="submit" class="btn btn-default">Complete</button></span>
-    <span><a id="BackButton" asp-action="Details" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.ToString("yyyy-MM-dd")" asp-route-jobId="@Model.Id" class="btn btn-default">Cancel</a></span>
+    <button id="CompleteButton" type="submit" class="btn btn-primary">Complete</button>
+    <a id="BackButton" asp-action="Details" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" asp-route-jobId="@Model.Id" class="btn btn-secondary">Cancel</a>
 </form>
-
-

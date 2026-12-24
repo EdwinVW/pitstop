@@ -1,1 +1,1 @@
-// Write your Javascript code.
+// Site-wide JavaScript (part of the main bundle).

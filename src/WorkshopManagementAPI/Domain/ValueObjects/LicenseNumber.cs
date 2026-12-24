@@ -12,7 +12,9 @@ public class LicenseNumber : ValueObject
         {
             throw new InvalidValueException($"The specified license-number '{value}' is not in the correct format.");
         }
-        return new LicenseNumber { Value = value };
+        // The format check is case-insensitive, so the value is normalized to upper case.
+        // That way 'ab-12-cd' and 'AB-12-CD' are the same license number (value-object equality).
+        return new LicenseNumber { Value = value.ToUpperInvariant() };
     }
 
     protected override IEnumerable<object> GetAtomicValues()

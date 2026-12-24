@@ -1,4 +1,4 @@
-﻿@model Pitstop.WebApp.ViewModels.CustomerManagementNewViewModel
+@model Pitstop.WebApp.ViewModels.CustomerManagementNewViewModel
 @{
     ViewData["Title"] = "Register Customer";
 }
@@ -9,37 +9,45 @@
 
 <h3 id="PageTitle">Customer Management - register customer</h3>
 
+@if (!string.IsNullOrEmpty(Model.Error))
+{
+    <div class="alert alert-danger">
+        <label>Unable to register: @Model.Error</label>
+    </div>
+}
+
 <form asp-controller="CustomerManagement" asp-action="Register" method="post">
-    <div class="form-group">
-        <label asp-for="Customer.Name"></label>
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="mb-3">
+        <label asp-for="Customer.Name" class="form-label"></label>
         <input asp-for="Customer.Name" type="text" class="form-control" />
         <span asp-validation-for="Customer.Name" class="text-danger"></span>
     </div>
-    <div class="form-group">
-        <label asp-for="Customer.Address"></label>
+    <div class="mb-3">
+        <label asp-for="Customer.Address" class="form-label"></label>
         <input asp-for="Customer.Address" type="text" class="form-control" />
         <span asp-validation-for="Customer.Address" class="text-danger"></span>
     </div>
-    <div class="form-group">
-        <label asp-for="Customer.PostalCode"></label>
+    <div class="mb-3">
+        <label asp-for="Customer.PostalCode" class="form-label"></label>
         <input asp-for="Customer.PostalCode" type="text" class="form-control" />
         <span asp-validation-for="Customer.PostalCode" class="text-danger"></span>
     </div>
-    <div class="form-group">
-        <label asp-for="Customer.City"></label>
+    <div class="mb-3">
+        <label asp-for="Customer.City" class="form-label"></label>
         <input asp-for="Customer.City" type="text" class="form-control" />
         <span asp-validation-for="Customer.City" class="text-danger"></span>
     </div>
-    <div class="form-group">
-        <label asp-for="Customer.TelephoneNumber"></label>
+    <div class="mb-3">
+        <label asp-for="Customer.TelephoneNumber" class="form-label"></label>
         <input asp-for="Customer.TelephoneNumber" type="text" class="form-control" />
         <span asp-validation-for="Customer.TelephoneNumber" class="text-danger"></span>
     </div>
-    <div class="form-group">
-        <label asp-for="Customer.EmailAddress"></label>
+    <div class="mb-3">
+        <label asp-for="Customer.EmailAddress" class="form-label"></label>
         <input asp-for="Customer.EmailAddress" type="text" class="form-control" />
         <span asp-validation-for="Customer.EmailAddress" class="text-danger"></span>
     </div>
-    <span><button id="SubmitButton" type="submit" class="btn btn-default">Register</button></span>
-    <span><a id="CancelButton" asp-action="Index" asp-controller="CustomerManagement" class="btn btn-default">Cancel</a></span>
+    <button id="SubmitButton" type="submit" class="btn btn-primary">Register</button>
+    <a id="CancelButton" asp-action="Index" asp-controller="CustomerManagement" class="btn btn-secondary">Cancel</a>
 </form>

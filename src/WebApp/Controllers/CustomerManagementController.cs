@@ -1,42 +1,46 @@
-namespace PitStop.WebApp.Controllers;
+namespace Pitstop.WebApp.Controllers;
 
 public class CustomerManagementController : Controller
 {
     private readonly ICustomerManagementAPI _customerManagementAPI;
     private readonly Microsoft.Extensions.Logging.ILogger _logger;
-    private ResiliencyHelper _resiliencyHelper;
 
     public CustomerManagementController(ICustomerManagementAPI customerManagementAPI, ILogger<CustomerManagementController> logger)
     {
         _customerManagementAPI = customerManagementAPI;
         _logger = logger;
-        _resiliencyHelper = new ResiliencyHelper(_logger);
     }
 
     [HttpGet]
     public async Task<IActionResult> Index()
     {
-        return await _resiliencyHelper.ExecuteResilient(async () =>
+        return await OfflineFallback.ExecuteAsync(async () =>
         {
             var model = new CustomerManagementViewModel
             {
                 Customers = await _customerManagementAPI.GetCustomers()
             };
             return View(model);
-        }, View("Offline", new CustomerManagementOfflineViewModel()));
+        }, Offline(), _logger);
     }
 
     [HttpGet]
     public async Task<IActionResult> Details(string id)
     {
-        return await _resiliencyHelper.ExecuteResilient(async () =>
+        return await OfflineFallback.ExecuteAsync(async () =>
         {
+            Customer customer = await _customerManagementAPI.GetCustomerById(id).NullIfNotFound();
+            if (customer == null)
+            {
+                return NotFound();
+            }
+
             var model = new CustomerManagementDetailsViewModel
             {
-                Customer = await _customerManagementAPI.GetCustomerById(id)
+                Customer = customer
             };
             return View(model);
-        }, View("Offline", new CustomerManagementOfflineViewModel()));
+        }, Offline(), _logger);
     }
 
     [HttpGet]
@@ -52,18 +56,27 @@ public class CustomerManagementController : Controller
     [HttpPost]
     public async Task<IActionResult> Register([FromForm] CustomerManagementNewViewModel inputModel)
     {
-        if (ModelState.IsValid)
-        {
-            return await _resiliencyHelper.ExecuteResilient(async () =>
-            {
-                RegisterCustomer cmd = inputModel.MapToRegisterCustomer();
-                await _customerManagementAPI.RegisterCustomer(cmd);
-                return RedirectToAction("Index");
-            }, View("Offline", new CustomerManagementOfflineViewModel()));
-        }
-        else
+        if (!ModelState.IsValid)
         {
             return View("New", inputModel);
         }
+
+        return await OfflineFallback.ExecuteAsync(async () =>
+        {
+            // The command (with the new customer id) is created once; POST requests are never retried.
+            RegisterCustomer cmd = RegisterCustomer.CreateFrom(inputModel);
+            try
+            {
+                await _customerManagementAPI.RegisterCustomer(cmd);
+            }
+            catch (ApiException ex) when (ex.IsClientError())
+            {
+                inputModel.Error = await ex.GetProblemMessageAsync();
+                return View("New", inputModel);
+            }
+            return RedirectToAction("Index");
+        }, Offline(), _logger);
     }
+
+    private ViewResult Offline() => View("Offline", new CustomerManagementOfflineViewModel());
 }

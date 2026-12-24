@@ -8,7 +8,7 @@ using Pitstop.CustomerManagementAPI.DataAccess;
 
 #nullable disable
 
-namespace Pitstop.CustomerManagementAPI.DataAccess
+namespace Pitstop.CustomerManagementAPI.Migrations
 {
     [DbContext(typeof(CustomerManagementDBContext))]
     [Migration("20220123135622_v1")]

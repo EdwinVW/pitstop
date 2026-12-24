@@ -1,4 +1,4 @@
-﻿namespace Pitstop.VehicleManagement.Events;
+﻿namespace Pitstop.VehicleManagementAPI.Events;
 
 public class VehicleRegistered : Event
 {
@@ -16,14 +16,17 @@ public class VehicleRegistered : Event
         OwnerId = ownerId;
     }
 
-    public static VehicleRegistered FromCommand(RegisterVehicle command)
+    /// <summary>
+    /// Create the event from the registered (stored) vehicle, so it carries the normalized license number.
+    /// </summary>
+    public static VehicleRegistered CreateFrom(Vehicle vehicle)
     {
         return new VehicleRegistered(
             Guid.NewGuid(),
-            command.LicenseNumber,
-            command.Brand,
-            command.Type,
-            command.OwnerId
+            vehicle.LicenseNumber,
+            vehicle.Brand,
+            vehicle.Type,
+            vehicle.OwnerId
         );
     }
 }

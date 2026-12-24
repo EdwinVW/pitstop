@@ -9,3 +9,4 @@ global using Microsoft.VisualStudio.TestTools.UnitTesting;
 global using Moq;
 global using Newtonsoft.Json;
 global using System.Net.Mail;
+global using Pitstop.TestUtils;

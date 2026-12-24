@@ -1,4 +1,4 @@
-namespace NotificationService.UnitTests.NotificationWorkerTests;
+namespace Pitstop.NotificationService.UnitTests.NotificationWorkerTests;
 
 [TestClass]
 public class HandleMaintenanceJobPlannedTests
@@ -23,7 +23,7 @@ public class HandleMaintenanceJobPlannedTests
                 j.Description == builder.Description)))
             .Returns(Task.CompletedTask);
 
-        NotificationWorker sut = new NotificationWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        NotificationWorker sut = new NotificationWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("MaintenanceJobPlanned", json);

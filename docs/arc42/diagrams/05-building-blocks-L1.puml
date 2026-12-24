@@ -24,6 +24,7 @@ package "Web APIs" {
 package "Infrastructure" {
     database "RabbitMQ" as RabbitMQ
     database "SQL Server" as SQLServer
+    database "Audit log files\n(volume)" as AuditFiles
 }
 
 package "Background Services" {
@@ -59,7 +60,7 @@ WorkshopAPI --> SQLServer
 WorkshopEH --> SQLServer
 Notification --> SQLServer
 Invoice --> SQLServer
-Auditlog --> SQLServer
+Auditlog --> AuditFiles
 
 Notification --> MailDev
 Invoice --> MailDev

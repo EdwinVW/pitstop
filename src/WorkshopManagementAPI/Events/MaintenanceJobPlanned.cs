@@ -21,4 +21,18 @@ public class MaintenanceJobPlanned : Event
         VehicleInfo = vehicleInfo;
         Description = description;
     }
+
+    public static MaintenanceJobPlanned CreateFrom(PlanMaintenanceJob command)
+    {
+        return new MaintenanceJobPlanned(
+            Guid.NewGuid(),
+            command.JobId,
+            command.StartTime,
+            command.EndTime,
+            command.CustomerInfo,
+            // The event carries the normalized (upper case) license number, so all read models store the same value.
+            (LicenseNumber.Create(command.VehicleInfo.LicenseNumber).Value, command.VehicleInfo.Brand, command.VehicleInfo.Type),
+            command.Description
+        );
+    }
 }

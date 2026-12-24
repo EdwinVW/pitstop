@@ -15,4 +15,15 @@ public class MaintenanceJobFinished : Event
         EndTime = endTime;
         Notes = notes;
     }
+
+    public static MaintenanceJobFinished CreateFrom(FinishMaintenanceJob command)
+    {
+        return new MaintenanceJobFinished(
+            Guid.NewGuid(),
+            command.JobId,
+            command.StartTime,
+            command.EndTime,
+            command.Notes
+        );
+    }
 }

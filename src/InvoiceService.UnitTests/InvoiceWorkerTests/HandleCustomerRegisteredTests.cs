@@ -1,4 +1,4 @@
-namespace InvoiceService.UnitTests.InvoiceWorkerTests;
+namespace Pitstop.InvoiceService.UnitTests.InvoiceWorkerTests;
 
 [TestClass]
 public class HandleCustomerRegisteredTests
@@ -24,7 +24,7 @@ public class HandleCustomerRegisteredTests
                 c.City == builder.City)))
             .Returns(Task.CompletedTask);
 
-        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("CustomerRegistered", json);

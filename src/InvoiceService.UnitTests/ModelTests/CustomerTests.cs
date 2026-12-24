@@ -1,4 +1,4 @@
-namespace InvoiceService.UnitTests.ModelTests;
+namespace Pitstop.InvoiceService.UnitTests.ModelTests;
 
 [TestClass]
 public class CustomerTests

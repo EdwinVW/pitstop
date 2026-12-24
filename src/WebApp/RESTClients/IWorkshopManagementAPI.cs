@@ -1,4 +1,4 @@
-﻿namespace WebApp.RESTClients;
+﻿namespace Pitstop.WebApp.RESTClients;
 
 public interface IWorkshopManagementAPI
 {
@@ -7,9 +7,6 @@ public interface IWorkshopManagementAPI
 
     [Get("/workshopplanning/{planningDate}/jobs/{jobId}")]
     Task<MaintenanceJob> GetMaintenanceJob(string planningDate, string jobId);
-
-    [Post("/workshopplanning/{planningDate}")]
-    Task RegisterPlanning(string planningDate, RegisterPlanning cmd);
 
     [Post("/workshopplanning/{planningDate}/jobs")]
     Task PlanMaintenanceJob(string planningDate, PlanMaintenanceJob cmd);

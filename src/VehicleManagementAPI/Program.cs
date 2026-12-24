@@ -14,10 +14,16 @@ builder.Services.AddDbContext<VehicleManagementDBContext>(options => options.Use
 // add messagepublisher
 builder.Services.UseRabbitMQMessagePublisher(builder.Configuration);
 
-// Add framework services
+// Transactional outbox: the controller stores the event with the data; the outbox dispatcher publishes it.
+builder.Services.AddOutbox(sp => new EfOutboxStore(sp.GetRequiredService<VehicleManagementDBContext>()));
+
+// Add framework services (endpoint routing; the commands are deserialized with Newtonsoft.Json).
 builder.Services
-    .AddMvc(options => options.EnableEndpointRouting = false)
+    .AddControllers()
     .AddNewtonsoftJson();
+
+// Unhandled errors are returned as ProblemDetails (500) without exception details.
+builder.Services.AddProblemDetails();
 
 // Register the Swagger generator, defining one or more Swagger documents
 builder.Services.AddSwaggerGen(c =>
@@ -29,17 +35,15 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<VehicleManagementDBContext>();
 
-// Setup MVC
-builder.Services.AddControllers();
-
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
+// Migrate the database once, before requests are handled.
+using (var scope = app.Services.CreateScope())
 {
-    app.UseDeveloperExceptionPage();
+    await scope.ServiceProvider.GetRequiredService<VehicleManagementDBContext>().MigrateDBAsync();
 }
 
-app.UseMvc();
+app.UseExceptionHandler();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -49,14 +53,8 @@ app.UseSwagger();
 // Enable middleware to serve swagger-ui (HTML, JS, CSS etc.), specifying the Swagger JSON endpoint.
 app.UseSwaggerUI(c =>
 {
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "CustomerManagement API - v1");
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "VehicleManagement API - v1");
 });
-
-// auto migrate db
-using (var scope = app.Services.GetRequiredService<IServiceScopeFactory>().CreateScope())
-{
-    scope.ServiceProvider.GetService<VehicleManagementDBContext>().MigrateDB();
-}
 
 app.UseHealthChecks("/hc");
 

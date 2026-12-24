@@ -3,6 +3,7 @@ actor "Garage Employee" as Employee
 participant WebApp
 participant "Workshop Mgmt API" as API
 database "Event Store\n(SQL Server)" as ES
+participant "Outbox Dispatcher" as D
 queue "RabbitMQ" as MQ
 participant "Workshop Mgmt\nEvent Handler" as EH
 
@@ -17,11 +18,15 @@ note over API : Replay events to\nreconstruct aggregate state
 API -> API : Execute command on aggregate
 note over API : Produces WorkshopPlanningCreated\nand/or MaintenanceJobPlanned events
 
-API -> ES : Store new events
+API -> ES : Store new events (Published = 0)
 ES --> API : OK
-API -> MQ : Publish MaintenanceJobPlanned
-API --> WebApp : 200 OK
+API ->> D : Signal (wake up)
+API --> WebApp : 201 Created
 WebApp --> Employee : Updated planning page
+
+D -> ES : Get unpublished events (in order)
+D -> MQ : Publish WorkshopPlanningCreated / MaintenanceJobPlanned
+D -> ES : Mark events as published (Published = 1)
 
 MQ ->> EH : Deliver MaintenanceJobPlanned
 EH -> EH : Update read-model

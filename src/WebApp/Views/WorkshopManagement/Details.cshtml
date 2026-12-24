@@ -1,4 +1,4 @@
-﻿@model Pitstop.WebApp.ViewModels.WorkshopManagementDetailsViewModel
+@model Pitstop.WebApp.ViewModels.WorkshopManagementDetailsViewModel
 @{
     ViewData["Title"] = "Planning Details";
 }
@@ -8,55 +8,52 @@
 <table class="table">
     <tbody>
         <tr>
-            <td width="150">Date :</td>
-            <td><b>@Model.Date.ToString("dd-MM-yyyy")</b></td>
+            <td class="details-label">Date :</td>
+            <td><b>@Model.Date.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</b></td>
         </tr>
         <tr>
-            <td width="150">Status :</td>
+            <td class="details-label">Status :</td>
             <td id="JobStatus"><b>@Model.MaintenanceJob.Status</b></td>
         </tr>
         <tr>
-            <td width="150">Start time :</td>
-            <td><b>@Model.MaintenanceJob.StartTime.ToString("HH:mm")</b></td>
+            <td class="details-label">Start time :</td>
+            <td><b>@Model.MaintenanceJob.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture)</b></td>
         </tr>
         <tr>
-            <td width="150">End time :</td>
-            <td><b>@Model.MaintenanceJob.EndTime.ToString("HH:mm")</b></td>
+            <td class="details-label">End time :</td>
+            <td><b>@Model.MaintenanceJob.EndTime.ToString("HH:mm", CultureInfo.InvariantCulture)</b></td>
         </tr>
         <tr>
-            <td width="150">Description :</td>
+            <td class="details-label">Description :</td>
             <td><b>@Model.MaintenanceJob.Description</b></td>
         </tr>
         <tr>
-            <td width="150">Vehicle :</td>
+            <td class="details-label">Vehicle :</td>
             <td><b><a href='@(Url.Action("Details", "VehicleManagement", new { licenseNumber = Model.MaintenanceJob.Vehicle.LicenseNumber }))'>@Model.MaintenanceJob.Vehicle.Brand @Model.MaintenanceJob.Vehicle.Type [@Model.MaintenanceJob.Vehicle.LicenseNumber]</a></b></td>
         </tr>
         <tr>
-            <td width="150">Owner :</td>
+            <td class="details-label">Owner :</td>
             <td><b><a href='@(Url.Action("Details", "CustomerManagement", new { id = Model.MaintenanceJob.Customer.CustomerId }))'>@Model.MaintenanceJob.Customer.Name [@Model.MaintenanceJob.Customer.TelephoneNumber]</a></b></td>
         </tr>
-        @if (Model.MaintenanceJob.Status != "Planned")
+        @if (Model.MaintenanceJob.Status != MaintenanceJobStatus.Planned)
         {
             <tr>
-                <td width="150">Actual Start time :</td>
+                <td class="details-label">Actual Start time :</td>
                 <td><b>@Model.MaintenanceJob.ActualStartTime</b></td>
             </tr>
             <tr>
-                <td width="150">Actual End time :</td>
+                <td class="details-label">Actual End time :</td>
                 <td><b>@Model.MaintenanceJob.ActualEndTime</b></td>
             </tr>
             <tr>
-                <td width="150">Mechanic notes :</td>
+                <td class="details-label">Mechanic notes :</td>
                 <td><b>@Model.MaintenanceJob.Notes</b></td>
             </tr>
         }
     </tbody>
 </table>
-<span><a id="BackButton" asp-action="Index" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.ToString("yyyy-MM-dd")" class="btn btn-default">Back</a></span>
-@if (Model.MaintenanceJob.Status != "Completed" )
-{ 
-    <span><a id="CompleteButton" asp-action="Finish" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.ToString("yyyy-MM-dd")" asp-route-jobId="@Model.MaintenanceJob.Id" class="btn btn-default">Complete</a></span>
+<a id="BackButton" asp-action="Index" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="btn btn-secondary">Back</a>
+@if (Model.MaintenanceJob.Status != MaintenanceJobStatus.Completed)
+{
+    <a id="CompleteButton" asp-action="Finish" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" asp-route-jobId="@Model.MaintenanceJob.Id" class="btn btn-primary">Complete</a>
 }
-
-
-

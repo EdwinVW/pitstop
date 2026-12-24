@@ -1,4 +1,4 @@
-﻿@model Pitstop.WebApp.ViewModels.CustomerManagementDetailsViewModel
+@model Pitstop.WebApp.ViewModels.CustomerManagementDetailsViewModel
 @{
     ViewData["Title"] = "Customer Details";
 }
@@ -7,38 +7,37 @@
 <table class="table">
     <tbody>
         <tr>
-            <td width="150">Name :</td>
+            <td class="details-label">Name :</td>
             <td><b>@Model.Customer.Name</b></td>
         </tr>
         <tr>
-            <td width="150">Address :</td>
+            <td class="details-label">Address :</td>
             <td><b>@Model.Customer.Address</b></td>
         </tr>
         <tr>
-            <td width="150">City :</td>
+            <td class="details-label">City :</td>
             <td><b>@Model.Customer.City</b></td>
         </tr>
         <tr>
-            <td width="150">Postalcode :</td>
+            <td class="details-label">Postalcode :</td>
             <td><b>@Model.Customer.PostalCode</b></td>
         </tr>
         <tr>
-            <td width="150">Telephonenumber :</td>
+            <td class="details-label">Telephonenumber :</td>
             <td><b>@Model.Customer.TelephoneNumber</b></td>
         </tr>
         <tr>
-            <td width="150">Emailaddress :</td>
+            <td class="details-label">Emailaddress :</td>
             <td><b>@Model.Customer.EmailAddress</b></td>
         </tr>
         @if (Model.Customer.LoyaltyLevel.HasValue)
         {
             string imagePath = $"/images/{Model.Customer.LoyaltyLevel}.png";
             <tr>
-                <td width="150">LoyaltyLevel :</td>
-                <td><img src="@imagePath" /></td>
-            </tr>        
+                <td class="details-label">LoyaltyLevel :</td>
+                <td><img src="@imagePath" alt="Loyalty level @Model.Customer.LoyaltyLevel" /></td>
+            </tr>
         }
     </tbody>
 </table>
-<span><a id="BackButton" asp-action="Index" asp-controller="CustomerManagement" class="btn btn-default">Back</a></span>
-
+<a id="BackButton" asp-action="Index" asp-controller="CustomerManagement" class="btn btn-secondary">Back</a>

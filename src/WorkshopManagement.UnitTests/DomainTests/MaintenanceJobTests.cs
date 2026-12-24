@@ -1,4 +1,4 @@
-namespace WorkshopManagement.UnitTests.DomainTests;
+namespace Pitstop.WorkshopManagement.UnitTests.DomainTests;
 
 [TestClass]
 public class MaintenanceJobTests
@@ -28,7 +28,7 @@ public class MaintenanceJobTests
         Assert.AreEqual(maintenanceJobBuilder.Description, sut.Description);
         Assert.IsNull(sut.ActualTimeslot);
         Assert.IsNull(sut.Notes);
-        Assert.AreEqual("Planned", sut.Status);
+        Assert.AreEqual(MaintenanceJobStatus.Planned, sut.Status);
     }
 
     [TestMethod]
@@ -39,13 +39,13 @@ public class MaintenanceJobTests
         MaintenanceJob sut = maintenanceJobBuilder
             .Build();
 
-        DateTime actualStartTime = maintenanceJobBuilder.StartTime.AddMinutes(30);
-        DateTime actualEndTime = maintenanceJobBuilder.EndTime.AddMinutes(15);
-        Timeslot actualTimeslot = Timeslot.Create(actualStartTime, actualEndTime);
+        DateTime expectedStartTime = maintenanceJobBuilder.StartTime.AddMinutes(30);
+        DateTime expectedEndTime = maintenanceJobBuilder.EndTime.AddMinutes(15);
+        Timeslot expectedTimeslot = Timeslot.Create(expectedStartTime, expectedEndTime);
         string notes = $"Mechanic notes {maintenanceJobBuilder.JobId}";
 
         // act
-        sut.Finish(actualTimeslot, notes);
+        sut.Finish(expectedTimeslot, notes);
 
         // assert
         Assert.AreEqual(maintenanceJobBuilder.JobId, sut.Id);
@@ -59,8 +59,8 @@ public class MaintenanceJobTests
         Assert.AreEqual(maintenanceJobBuilder.VehicleBuilder.Type, sut.Vehicle.Type);
         Assert.AreEqual(maintenanceJobBuilder.VehicleBuilder.OwnerId, sut.Vehicle.OwnerId);
         Assert.AreEqual(maintenanceJobBuilder.Description, sut.Description);
-        Assert.AreEqual(actualTimeslot, sut.ActualTimeslot);
+        Assert.AreEqual(expectedTimeslot, sut.ActualTimeslot);
         Assert.AreEqual(notes, sut.Notes);
-        Assert.AreEqual("Completed", sut.Status);
+        Assert.AreEqual(MaintenanceJobStatus.Completed, sut.Status);
     }
 }

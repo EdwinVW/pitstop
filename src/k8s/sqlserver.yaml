@@ -23,9 +23,10 @@ spec:
           value: "Y"
         - name: MSSQL_PID
           value: Developer
+        # Demo credentials – do not use outside local demo environments; see the README section on credentials.
         - name: MSSQL_SA_PASSWORD
           value: 8jkGh47hnDw89H@q8LN2
-        image: mcr.microsoft.com/mssql/server:2022-latest
+        image: mcr.microsoft.com/mssql/server:2022-CU18-ubuntu-22.04
         imagePullPolicy: IfNotPresent
         name: sqlserver
         ports:

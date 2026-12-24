@@ -1,9 +1,9 @@
-global using Pitstop.VehicleManagement.Model;
-global using Pitstop.VehicleManagement.Events;
-global using Pitstop.VehicleManagement.Commands;
-global using Pitstop.VehicleManagementAPI.Mappers;
-global using Pitstop.VehicleManagement.DataAccess;
+﻿global using Pitstop.VehicleManagementAPI.Model;
+global using Pitstop.VehicleManagementAPI.Events;
+global using Pitstop.VehicleManagementAPI.Commands;
+global using Pitstop.VehicleManagementAPI.DataAccess;
 global using Pitstop.Infrastructure.Messaging;
+global using Pitstop.Infrastructure.Messaging.Outbox;
 global using Pitstop.Infrastructure.Messaging.Configuration;
 global using Microsoft.EntityFrameworkCore;
 global using Microsoft.EntityFrameworkCore.Infrastructure;

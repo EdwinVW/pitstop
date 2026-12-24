@@ -1,4 +1,4 @@
-namespace InvoiceService.UnitTests.InvoiceWorkerTests;
+namespace Pitstop.InvoiceService.UnitTests.InvoiceWorkerTests;
 
 [TestClass]
 public class HandleMaintenanceJobPlannedTests
@@ -23,7 +23,7 @@ public class HandleMaintenanceJobPlannedTests
                 j.Description == builder.Description)))
             .Returns(Task.CompletedTask);
 
-        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("MaintenanceJobPlanned", json);

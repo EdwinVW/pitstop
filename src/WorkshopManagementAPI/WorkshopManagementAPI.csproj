@@ -9,11 +9,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The unit tests check the exception-to-ProblemDetails mapping directly. -->
+    <InternalsVisibleTo Include="WorkshopManagement.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
-    <PackageReference Include="Microsoft.AspNetCore.HealthChecks" />
     <PackageReference Include="AspNetCore.HealthChecks.SqlServer" />
     <PackageReference Include="Pitstop.Infrastructure.Messaging" />
     <PackageReference Include="Serilog.Enrichers.Environment" />

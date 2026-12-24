@@ -1,11 +1,27 @@
 {
+  "_rolldown-runtime-BLXQ4ufn.js": {
+    "file": "js/rolldown-runtime-BLXQ4ufn.js",
+    "name": "rolldown-runtime"
+  },
   "main.js": {
     "file": "js/main.min.js",
     "name": "main",
     "src": "main.js",
     "isEntry": true,
+    "imports": [
+      "_rolldown-runtime-BLXQ4ufn.js"
+    ],
     "css": [
       "css/main.min.css"
+    ]
+  },
+  "validation.js": {
+    "file": "js/validation.min.js",
+    "name": "validation",
+    "src": "validation.js",
+    "isEntry": true,
+    "imports": [
+      "_rolldown-runtime-BLXQ4ufn.js"
     ]
   }
 }

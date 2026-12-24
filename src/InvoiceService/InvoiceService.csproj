@@ -10,6 +10,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The unit tests check the invoice HTML and id generation directly. -->
+    <InternalsVisibleTo Include="InvoiceService.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Assets\banner.jpg">
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>

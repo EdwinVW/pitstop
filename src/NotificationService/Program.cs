@@ -4,11 +4,12 @@
     {
         services.UseRabbitMQMessageHandler(hostContext.Configuration);
 
-        services.AddTransient<INotificationRepository>((svc) =>
+        services.AddSingleton((svc) =>
         {
             var sqlConnectionString = hostContext.Configuration.GetConnectionString("NotificationServiceCN");
             return new SqlServerNotificationRepository(sqlConnectionString);
         });
+        services.AddSingleton<INotificationRepository>(svc => svc.GetRequiredService<SqlServerNotificationRepository>());
 
         services.AddTransient<IEmailNotifier>((svc) =>
         {
@@ -20,6 +21,7 @@
             return new SMTPEmailNotifier(mailHost, mailPort, mailUserName, mailPassword);
         });
 
+        services.AddSingleton(TimeProvider.System);
         services.AddHostedService<NotificationWorker>();
     })
     .UseSerilog((hostContext, loggerConfiguration) =>
@@ -28,5 +30,8 @@
     })
     .UseConsoleLifetime()
     .Build();
+
+// Create or upgrade the database once, before the worker starts handling messages.
+await host.Services.GetRequiredService<SqlServerNotificationRepository>().InitializeDatabaseAsync();
 
 await host.RunAsync();

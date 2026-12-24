@@ -1,4 +1,4 @@
-﻿@model Pitstop.WebApp.ViewModels.VehicleManagementNewViewModel
+@model Pitstop.WebApp.ViewModels.VehicleManagementNewViewModel
 @{
     ViewData["Title"] = "Register Vehicle";
 }
@@ -9,29 +9,35 @@
 
 <h3 id="PageTitle">Vehicle Management - register vehicle</h3>
 
+@if (!string.IsNullOrEmpty(Model.Error))
+{
+    <div class="alert alert-danger">
+        <label>Unable to register: @Model.Error</label>
+    </div>
+}
+
 <form asp-controller="VehicleManagement" asp-action="Register" method="post">
-    <div class="form-group">
-        <label asp-for="Vehicle.LicenseNumber"></label>
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="mb-3">
+        <label asp-for="Vehicle.LicenseNumber" class="form-label"></label>
         <input asp-for="Vehicle.LicenseNumber" type="text" class="form-control" />
         <span asp-validation-for="Vehicle.LicenseNumber" class="text-danger"></span>
     </div>
-    <div class="form-group">
-        <label asp-for="Vehicle.Brand"></label>
+    <div class="mb-3">
+        <label asp-for="Vehicle.Brand" class="form-label"></label>
         <input asp-for="Vehicle.Brand" type="text" class="form-control" />
         <span asp-validation-for="Vehicle.Brand" class="text-danger"></span>
     </div>
-    <div class="form-group">
-        <label asp-for="Vehicle.Type"></label>
+    <div class="mb-3">
+        <label asp-for="Vehicle.Type" class="form-label"></label>
         <input asp-for="Vehicle.Type" type="text" class="form-control" />
         <span asp-validation-for="Vehicle.Type" class="text-danger"></span>
     </div>
-    <div class="form-group">
-        <label asp-for="Vehicle.OwnerId"></label>
-        <select asp-for="SelectedCustomerId" asp-items="Model.Customers" class="form-control"></select>
+    <div class="mb-3">
+        <label asp-for="Vehicle.OwnerId" class="form-label"></label>
+        <select asp-for="SelectedCustomerId" asp-items="Model.Customers" class="form-select"></select>
         <span asp-validation-for="SelectedCustomerId" class="text-danger"></span>
     </div>
-    <span><button id="SubmitButton" type="submit" class="btn btn-default">Register</button></span>
-    <span><a id="CancelButton" asp-action="Index" asp-controller="VehicleManagement" class="btn btn-default">Cancel</a></span>
+    <button id="SubmitButton" type="submit" class="btn btn-primary">Register</button>
+    <a id="CancelButton" asp-action="Index" asp-controller="VehicleManagement" class="btn btn-secondary">Cancel</a>
 </form>
-
-

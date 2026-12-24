@@ -1,10 +1,10 @@
 ﻿namespace Pitstop.WorkshopManagementAPI.Controllers;
 
 [Route("/api/[controller]")]
-public class RefDataController : Controller
+public class RefDataController : ControllerBase
 {
-    ICustomerRepository _customerRepo;
-    IVehicleRepository _vehicleRepo;
+    private readonly ICustomerRepository _customerRepo;
+    private readonly IVehicleRepository _vehicleRepo;
 
     public RefDataController(ICustomerRepository customerRepo, IVehicleRepository vehicleRepo)
     {

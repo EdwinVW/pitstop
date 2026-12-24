@@ -11,6 +11,7 @@
             return new AuditlogWorkerConfig { LogPath = logPath };
         });
 
+        services.AddSingleton(TimeProvider.System);
         services.AddHostedService<AuditLogWorker>();
     })
     .UseSerilog((hostContext, loggerConfiguration) =>

@@ -17,7 +17,9 @@ RUN dotnet restore
 
 # Copy everything else and build
 COPY . ./
-RUN pnpm install
+# Front-end: install exactly what pnpm-lock.yaml specifies, fail on high/critical vulnerabilities, then bundle with Vite.
+RUN pnpm install --frozen-lockfile
+RUN pnpm audit --audit-level high
 RUN pnpm run build
 RUN dotnet publish -c Release -o out
 

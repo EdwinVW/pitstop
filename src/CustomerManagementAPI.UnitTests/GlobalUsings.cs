@@ -1,0 +1,15 @@
+﻿global using Microsoft.AspNetCore.Http;
+global using Microsoft.AspNetCore.Mvc;
+global using Microsoft.Data.Sqlite;
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.VisualStudio.TestTools.UnitTesting;
+global using Moq;
+global using Pitstop.CustomerManagementAPI.Controllers;
+global using Pitstop.CustomerManagementAPI.Commands;
+global using Pitstop.CustomerManagementAPI.DataAccess;
+global using Pitstop.Infrastructure.Messaging;
+global using Pitstop.Infrastructure.Messaging.Outbox;
+global using Pitstop.CustomerManagementAPI.Model;
+global using Newtonsoft.Json.Linq;
+global using Microsoft.Extensions.Options;
+global using Pitstop.CustomerManagementAPI.DTOs;

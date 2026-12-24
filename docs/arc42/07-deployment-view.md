@@ -12,10 +12,10 @@ The primary deployment model is Docker Compose. All services and infrastructure 
 
 | Container | Image | Ports (host:container) |
 |-----------|-------|----------------------|
-| rabbitmq | `rabbitmq:3-management-alpine` | 15672:15672 (management UI), 5672:5672 (AMQP) |
-| sqlserver | `mcr.microsoft.com/mssql/server:2022-latest` | 1434:1433 |
-| mailserver | `maildev/maildev:1.1.0` | 25:25 (SMTP), 4000:80 (web UI) |
-| logserver | `datalust/seq:latest` | 5341:80 |
+| rabbitmq | `rabbitmq:4.2-management-alpine` | 15672:15672 (management UI), 5672:5672 (AMQP) |
+| sqlserver | `mcr.microsoft.com/mssql/server:2022-CU18-ubuntu-22.04` | 1434:1433 |
+| mailserver | `maildev/maildev:2.2.1` | 25:1025 (SMTP), 4000:1080 (web UI) |
+| logserver | `datalust/seq:2025.2` | 5341:80 |
 | vehiclemanagementapi | `pitstop/vehiclemanagementapi:1.0` | 5000 (dynamic) |
 | customermanagementapi | `pitstop/customermanagementapi:1.0` | 5100 (dynamic) |
 | workshopmanagementapi | `pitstop/workshopmanagementapi:1.0` | 5200 (dynamic) |
@@ -26,18 +26,46 @@ The primary deployment model is Docker Compose. All services and infrastructure 
 | workshopmanagementeventhandler | `pitstop/workshopmanagementeventhandler:1.0` | — |
 | webapp | `pitstop/webapp:1.0` | 7005:7005 |
 
+- All third-party images are pinned to a specific version. RabbitMQ 4.x can't start on data written by 3.x, so wipe `.containerdata/rabbitmq` once after switching versions (Pitstop doesn't migrate broker data; the queues and exchanges are declared again at startup).
+- MailDev 2.x runs as non-root and listens on 1025 (SMTP) and 1080 (web UI). Inside the Compose network the services therefore use `mailserver:1025` (Production settings); from the host it is still `localhost:25` (Development settings) and `http://localhost:4000`.
+
 ### Data Volumes
 
-SQL Server, RabbitMQ, and other stateful services mount volumes under `.containerdata/` for data persistence across restarts.
+Stateful containers mount folders under `.containerdata/` so their data survives a restart or recreation of the container:
+
+| Container | Host folder | Content |
+|-----------|-------------|---------|
+| rabbitmq | `.containerdata/rabbitmq` | Exchanges, queues (including the dead-letter queues) and their messages |
+| sqlserver | `.containerdata/sqlserver/{data,log,secrets,backups}` | All databases |
+| auditlogservice | `.containerdata/auditlog` | Daily audit log files |
+
+### RabbitMQ Topology
+
+Each consuming service has a durable queue bound to the fanout exchange, plus a dead-letter exchange `<queue>.dlx` and dead-letter queue `<queue>.dlq` ([ADR-0011](../ADRs/0011-dead-letter-failed-messages.md)). The dead-letter queues are visible in the management UI at `http://localhost:15672`; check them after a failure.
+
+> **Queue arguments are fixed:** RabbitMQ refuses to redeclare an existing queue with different arguments (`PRECONDITION_FAILED`). A `.containerdata/rabbitmq` folder with queues that lack the dead-letter argument must be wiped (or those queues deleted in the management UI) before the services start. Messages still in those queues are lost. See the release notes in the [library README](../../src/Infrastructure.Messaging/README.md).
+
+### Startup Order
+
+RabbitMQ and SQL Server have a Compose `healthcheck` (`rabbitmq-diagnostics -q ping`, and `sqlcmd` running `SELECT 1`). The services wait for them with `depends_on: condition: service_healthy`. The mailserver (InvoiceService, NotificationService) and the APIs (WebApp) are only awaited with `condition: service_started`: the mailserver has no health check, and the API `HEALTHCHECK` runs every 30 s, so waiting for `healthy` would slow down startup considerably. The WebApp shows its offline page while an API is not ready yet.
+
+The services still wait for their dependencies themselves, for a restart of a dependency later on and for Kubernetes (which has no `depends_on`):
+
+- RabbitMQ connection: 9 retries, 5 s apart.
+- Database creation / migration: 5–10 retries, 5–10 s apart, run once before the service starts handling requests or messages. A service whose database stays unreachable fails to start (visible in the logs) instead of failing on the first message.
 
 ## 7.2 Kubernetes
 
-Kubernetes manifests are provided in the `k8s/` folder. The deployment includes:
+Kubernetes manifests are provided in the `src/k8s/` folder. The deployment includes:
 
 - **Deployments** for each service
 - **Services** (ClusterIP) for internal networking
 - **NodePort** services for external access (WebApp, RabbitMQ management, Seq, MailDev)
 - SQL Server port changes to `30000` when running on Kubernetes
+- MailDev: Service port 1025 → 1025 (SMTP) and 4000 → 1080 (web UI, nodePort `30002`). Images are pinned to the same versions as in Docker Compose.
+- Persistent volumes: only the AuditlogService has one, the 1Gi `ReadWriteOnce` PersistentVolumeClaim `auditlog-pvc`, mounted at `/var/log/pitstop/auditlog`. Its Deployment uses `strategy: Recreate`, because the volume can be attached to one pod at a time. The databases and the RabbitMQ queues have no volume and are lost when their pods are recreated (TD14 in [chapter 11](11-risks-and-technical-debt.md#112-technical-debt)).
+- CustomerManagementAPI "v2" (`customermanagementapi-v2*.yaml`) runs the same `pitstop/customermanagementapi:1.0` image as v1, with `Features__LoyaltyLevel=true`. The `version: "2.0"` labels are what the mesh routing (canary, mirroring) selects on ([ADR-0018](../ADRs/0018-customermanagementapi-v2-as-feature-flag.md)).
+- When CustomerManagementAPI v1 and v2 run side by side (canary, `customermanagementapi-v2*.yaml`), both instances run an outbox dispatcher on the same database, so an event is occasionally published twice. This is accepted: delivery is at-least-once and consumers are idempotent ([ADR-0014](../ADRs/0014-transactional-outbox.md)).
 
 ### Optional: Service Mesh
 
@@ -57,7 +85,21 @@ All services use multi-stage Docker builds:
    - API services use the ASP.NET base image (includes web server).
    - Background services use the runtime-only base image.
 
-Each Dockerfile includes a `HEALTHCHECK` statement that periodically calls the service's `/hc` endpoint.
+The APIs and the WebApp include a `HEALTHCHECK` statement that periodically calls the service's `/hc` endpoint with `curl`. The `mcr.microsoft.com/dotnet/aspnet` image doesn't contain `curl`, so `dotnet-aspnet-base-dockerfile` installs it. Check the result with `docker inspect --format '{{.State.Health}}' <container>` (not yet verified against a running system, see R9 in [chapter 11](11-risks-and-technical-debt.md)).
+
+### WebApp Build
+
+The WebApp build stage installs Node.js and pnpm and builds the front-end before `dotnet publish`:
+
+1. `pnpm install --frozen-lockfile` — exactly the versions in `pnpm-lock.yaml`.
+2. `pnpm audit --audit-level high` — the build fails on high or critical vulnerabilities.
+3. `pnpm run build` — Vite bundles the assets into `wwwroot/dist`.
+
+See [ADR-0017](../ADRs/0017-front-end-libraries-via-pnpm-and-vite.md).
+
+### Messaging Library Package Source
+
+All service images are built `FROM` the .NET SDK base image. When the solution runs in *local package mode* (`SwitchPackageSource local`, see [ADR-0012](../ADRs/0012-messaging-library-as-versioned-nuget-package.md)), that base image also contains the generated `nuget.config` and the local feed, so the services restore the locally packed `Pitstop.Infrastructure.Messaging`. Rebuild all images (`src/scripts/RebuildAllDockerImages`) after every switch and every local pack.
 
 ---
 [← Back to arc42 index](arc42.md)

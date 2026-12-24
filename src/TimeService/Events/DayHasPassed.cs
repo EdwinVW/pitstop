@@ -1,8 +1,14 @@
-﻿namespace Pitstop.TimeService.Events;
+namespace Pitstop.TimeService.Events;
 
 public class DayHasPassed : Event
 {
-    public DayHasPassed(Guid messageId) : base(messageId)
+    /// <summary>
+    /// The date that just started: "today" for the consumers.
+    /// </summary>
+    public readonly DateOnly Date;
+
+    public DayHasPassed(Guid messageId, DateOnly date) : base(messageId)
     {
+        Date = date;
     }
 }

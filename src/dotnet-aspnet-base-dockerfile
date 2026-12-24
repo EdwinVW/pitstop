@@ -1,1 +1,8 @@
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
+
+# The aspnet runtime image does not ship curl, but the HEALTHCHECK in the API and WebApp
+# Dockerfiles calls curl against the /hc endpoint. Install it once here so every service
+# image built on pitstop-dotnet-aspnet-base:1.0 has it.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*

@@ -2,152 +2,119 @@ namespace Pitstop.Infrastructure.Messaging.Configuration;
 
 public static class Configuration
 {
+    public const string HANDLER_SECTION_NAME = "RabbitMQHandler";
+    public const string PUBLISHER_SECTION_NAME = "RabbitMQPublisher";
+
     private const int DEFAULT_PORT = 5672;
-    private static string DEFAULT_VIRTUAL_HOST = "/";
+    private const string DEFAULT_VIRTUAL_HOST = "/";
 
-    private static string _host;
-    private static string _virtualHost;
-    private static string _userName;
-    private static string _password;
-    private static string _exchange;
-    private static string _queue;
-    private static string _routingKey;
-    private static int _port;
-    private static List<string> _errors;
-    private static bool _isValid;
-
+    /// <summary>
+    /// Register a RabbitMQ message-handler (singleton) using the settings in the 'RabbitMQHandler' config-section.
+    /// </summary>
     public static void UseRabbitMQMessageHandler(this IServiceCollection services, IConfiguration config)
     {
-        GetRabbitMQSettings(config, "RabbitMQHandler");
-        services.AddTransient<IMessageHandler>(_ => new RabbitMQMessageHandler(
-            _host, _virtualHost, _userName, _password, _exchange, _queue, _routingKey, _port));
+        // The settings are read once into a local that the factory captures, so every registration
+        // keeps its own settings (also when a service registers both a handler and a publisher).
+        RabbitMQSettings settings = ReadSettings(config, HANDLER_SECTION_NAME);
+        services.AddSingleton<IMessageHandler>(_ => new RabbitMQMessageHandler(
+            [settings.Host], settings.VirtualHost, settings.UserName, settings.Password,
+            settings.Exchange, settings.Queue, settings.RoutingKey, settings.Port, settings.PrefetchCount));
     }
 
+    /// <summary>
+    /// Register a RabbitMQ message-publisher (singleton) using the settings in the 'RabbitMQPublisher' config-section.
+    /// </summary>
+    /// <remarks>
+    /// The publisher is a singleton because it holds one long-lived connection to the broker.
+    /// </remarks>
     public static void UseRabbitMQMessagePublisher(this IServiceCollection services, IConfiguration config)
     {
-        GetRabbitMQSettings(config, "RabbitMQPublisher");
-        services.AddTransient<IMessagePublisher>(_ => new RabbitMQMessagePublisher(
-            _host, _virtualHost, _userName, _password, _exchange, _port));
+        RabbitMQSettings settings = ReadSettings(config, PUBLISHER_SECTION_NAME);
+        services.AddSingleton<IMessagePublisher>(_ => new RabbitMQMessagePublisher(
+            [settings.Host], settings.VirtualHost, settings.UserName, settings.Password,
+            settings.Exchange, settings.Port));
     }
 
-    private static void GetRabbitMQSettings(IConfiguration config, string sectionName)
+    /// <summary>
+    /// Read and validate the RabbitMQ settings from the specified config-section.
+    /// </summary>
+    /// <exception cref="InvalidConfigurationException">The section is missing or contains invalid settings.</exception>
+    public static RabbitMQSettings ReadSettings(IConfiguration config, string sectionName)
     {
-        _isValid = true;
-        _errors = new List<string>();
-
         var configSection = config.GetSection(sectionName);
         if (!configSection.Exists())
         {
             throw new InvalidConfigurationException($"Required config-section '{sectionName}' not found.");
         }
 
-        // get configuration settings
-        DetermineHost(configSection);
-        DetermineVirtualHost(configSection);
-        DeterminePort(configSection);
-        DetermineUsername(configSection);
-        DeterminePassword(configSection);
-        DetermineExchange(configSection);
-        if (sectionName == "RabbitMQHandler")
-        {
-            DetermineQueue(configSection);
-            DetermineRoutingKey(configSection);
-        }
+        var errors = new List<string>();
+        bool isHandler = sectionName == HANDLER_SECTION_NAME;
 
-        // handle possible errors
-        if (!_isValid)
+        string host = ReadRequired(configSection, "Host", errors);
+        string virtualHost = ReadOptional(configSection, "VirtualHost") ?? DEFAULT_VIRTUAL_HOST;
+        int port = ReadPort(configSection, errors);
+        string userName = ReadRequired(configSection, "UserName", errors);
+        string password = ReadRequired(configSection, "Password", errors);
+        string exchange = ReadRequired(configSection, "Exchange", errors);
+        string queue = isHandler ? ReadRequired(configSection, "Queue", errors) : null;
+        string routingKey = isHandler ? ReadOptional(configSection, "RoutingKey") ?? "" : null;
+        ushort prefetchCount = isHandler ? ReadPrefetchCount(configSection, errors) : RabbitMQMessageHandler.DEFAULT_PREFETCH_COUNT;
+
+        if (errors.Count > 0)
         {
             var errorMessage = new StringBuilder("Invalid RabbitMQ configuration:");
-            _errors.ForEach(e => errorMessage.AppendLine(e));
+            errors.ForEach(e => errorMessage.AppendLine().Append(e));
             throw new InvalidConfigurationException(errorMessage.ToString());
         }
+
+        return new RabbitMQSettings(host, virtualHost, port, userName, password, exchange, queue, routingKey,
+            prefetchCount);
     }
 
-    private static void DetermineHost(IConfigurationSection configSection)
+    private static string ReadRequired(IConfigurationSection configSection, string key, List<string> errors)
     {
-        _host = configSection["Host"];
-        if (string.IsNullOrEmpty(_host))
+        string value = configSection[key];
+        if (string.IsNullOrEmpty(value))
         {
-            _errors.Add("Required config-setting 'Host' not found.");
-            _isValid = false;
+            errors.Add($"Required config-setting '{key}' not found.");
         }
+        return value;
     }
 
-    private static void DetermineVirtualHost(IConfigurationSection configSection)
+    private static string ReadOptional(IConfigurationSection configSection, string key)
     {
-        string vhostSetting = configSection["VirtualHost"];
-        if (string.IsNullOrEmpty(vhostSetting))
-        {
-            _virtualHost = DEFAULT_VIRTUAL_HOST;
-        }
-        else
-        {
-            _virtualHost = configSection["VirtualHost"];
-        }
+        string value = configSection[key];
+        return string.IsNullOrEmpty(value) ? null : value;
     }
 
-    private static void DeterminePort(IConfigurationSection configSection)
+    private static int ReadPort(IConfigurationSection configSection, List<string> errors)
     {
-        string portSetting = configSection["Port"];
-        if (string.IsNullOrEmpty(portSetting))
+        string portSetting = ReadOptional(configSection, "Port");
+        if (portSetting == null)
         {
-            _port = DEFAULT_PORT;
+            return DEFAULT_PORT;
         }
-        else
+
+        if (!int.TryParse(portSetting, out int port))
         {
-            if (int.TryParse(portSetting, out int result))
-            {
-                _port = result;
-            }
-            else
-            {
-                _isValid = false;
-                _errors.Add("Unable to parse config-setting 'Port' into an integer.");
-            }
+            errors.Add("Unable to parse config-setting 'Port' into an integer.");
         }
-    }
-    private static void DetermineUsername(IConfigurationSection configSection)
-    {
-        _userName = configSection["UserName"];
-        if (string.IsNullOrEmpty(_userName))
-        {
-            _isValid = false;
-            _errors.Add("Required config-setting 'UserName' not found.");
-        }
+        return port;
     }
 
-    private static void DeterminePassword(IConfigurationSection configSection)
+    private static ushort ReadPrefetchCount(IConfigurationSection configSection, List<string> errors)
     {
-        _password = configSection["Password"];
-        if (string.IsNullOrEmpty(_password))
+        string prefetchSetting = ReadOptional(configSection, "PrefetchCount");
+        if (prefetchSetting == null)
         {
-            _isValid = false;
-            _errors.Add("Required config-setting 'Password' not found.");
+            return RabbitMQMessageHandler.DEFAULT_PREFETCH_COUNT;
         }
-    }
 
-    private static void DetermineExchange(IConfigurationSection configSection)
-    {
-        _exchange = configSection["Exchange"];
-        if (string.IsNullOrEmpty(_exchange))
+        // 0 means "unlimited" in RabbitMQ, which is exactly what this setting is meant to prevent.
+        if (!ushort.TryParse(prefetchSetting, out ushort prefetchCount) || prefetchCount == 0)
         {
-            _isValid = false;
-            _errors.Add("Required config-setting 'Exchange' not found.");
+            errors.Add("Config-setting 'PrefetchCount' must be an integer between 1 and 65535.");
         }
-    }
-
-    private static void DetermineQueue(IConfigurationSection configSection)
-    {
-        _queue = configSection["Queue"];
-        if (string.IsNullOrEmpty(_queue))
-        {
-            _isValid = false;
-            _errors.Add("Required config-setting 'Queue' not found.");
-        }
-    }
-
-    private static void DetermineRoutingKey(IConfigurationSection configSection)
-    {
-        _routingKey = configSection["RoutingKey"] ?? "";
+        return prefetchCount;
     }
 }

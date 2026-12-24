@@ -27,11 +27,13 @@ public class WorkshopPlanning : AggregateRoot<WorkshopPlanningId>
     {
         // check business rules
         command.PlannedMaintenanceJobShouldFallWithinOneBusinessDay();
+        this.MaintenanceJobMustStartOnThePlanningDate(command);
+        this.MaintenanceJobIdMustBeUnique(command);
         this.NumberOfParallelMaintenanceJobsMustNotExceedAvailableWorkStations(command);
         this.NumberOfParallelMaintenanceJobsOnAVehicleMustNotExceedOne(command);
 
         // handle event
-        MaintenanceJobPlanned e = command.MapToMaintenanceJobPlanned();
+        MaintenanceJobPlanned e = MaintenanceJobPlanned.CreateFrom(command);
         RaiseEvent(e);
     }
 
@@ -41,14 +43,14 @@ public class WorkshopPlanning : AggregateRoot<WorkshopPlanningId>
         MaintenanceJob job = Jobs.FirstOrDefault(j => j.Id == command.JobId);
         if (job == null)
         {
-            throw new MaintenanceJobNotFoundException($"Maintenance job with id {command.JobId} found.");
+            throw new MaintenanceJobNotFoundException($"Maintenance job with id {command.JobId} not found.");
         }
 
         // check business rules
         job.FinishedMaintenanceJobCanNotBeFinished();
 
         // handle event
-        MaintenanceJobFinished e = command.MapToMaintenanceJobFinished();
+        MaintenanceJobFinished e = MaintenanceJobFinished.CreateFrom(command);
         RaiseEvent(e);
     }
 

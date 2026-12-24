@@ -1,4 +1,4 @@
-namespace WorkshopManagement.UnitTests.DomainTests;
+namespace Pitstop.WorkshopManagement.UnitTests.DomainTests;
 
 [TestClass]
 public class ValueObjectsTest
@@ -16,6 +16,18 @@ public class ValueObjectsTest
         // assert
         Assert.AreEqual($"The specified license-number '{licenseNumber}' is not in the correct format.",
             thrownException.Message);
+    }
+
+    [TestMethod]
+    public void Creating_A_LicenseNumber_Should_Normalize_It_To_Upper_Case()
+    {
+        // act
+        LicenseNumber lowerCase = LicenseNumber.Create("ab-12-cd");
+        LicenseNumber upperCase = LicenseNumber.Create("AB-12-CD");
+
+        // assert
+        Assert.AreEqual("AB-12-CD", lowerCase.Value);
+        Assert.AreEqual(upperCase, lowerCase);
     }
 
     [TestMethod]

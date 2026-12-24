@@ -1,0 +1,10 @@
+global using Microsoft.Data.Sqlite;
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.VisualStudio.TestTools.UnitTesting;
+global using Moq;
+global using Newtonsoft.Json;
+global using Pitstop.Infrastructure.Messaging;
+global using Pitstop.WorkshopManagementEventHandler;
+global using Pitstop.WorkshopManagementEventHandler.DataAccess;
+global using Pitstop.WorkshopManagementEventHandler.Events;
+global using Pitstop.WorkshopManagementEventHandler.Model;

@@ -15,4 +15,15 @@ public class RegisterVehicle : Command
         Type = type;
         OwnerId = ownerId;
     }
+
+    public static RegisterVehicle CreateFrom(VehicleManagementNewViewModel source)
+    {
+        return new RegisterVehicle(
+            Guid.NewGuid(),
+            source.Vehicle.LicenseNumber,
+            source.Vehicle.Brand,
+            source.Vehicle.Type,
+            source.SelectedCustomerId
+        );
+    }
 }

@@ -7,8 +7,11 @@
 ** Operability
 *** Easy setup
 *** Easy deploy
+*** Failure visibility
 ** Reliability
 *** Resilience
 *** Service autonomy
+*** No message loss
+*** Idempotent processing
 @endmindmap
 @enduml

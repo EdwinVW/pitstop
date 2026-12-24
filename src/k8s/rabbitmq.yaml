@@ -4,6 +4,7 @@ metadata:
   name: rqconfigmap
   namespace: pitstop
 data:
+  # Demo credentials – do not use outside local demo environments; see the README section on credentials.
   rabbitmq.conf: |
     default_user = rabbitmquser
     default_pass = DEBmbwkSrzy9D1T9cJfa
@@ -34,7 +35,7 @@ spec:
       - env:
         - name: RABBITMQ_CONFIG_FILE
           value: /etc/pitstop/rabbitmq.conf
-        image: rabbitmq:3-management-alpine
+        image: rabbitmq:4.2-management-alpine
         imagePullPolicy: IfNotPresent
         name: rabbitmq
         ports:

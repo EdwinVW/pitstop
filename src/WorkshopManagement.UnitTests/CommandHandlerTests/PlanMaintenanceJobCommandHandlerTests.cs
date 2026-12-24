@@ -1,4 +1,4 @@
-namespace WorkshopManagement.UnitTests.CommandHandlerTests;
+namespace Pitstop.WorkshopManagement.UnitTests.CommandHandlerTests;
 
 [TestClass]
 public class PlanMaintenanceJobCommandHandlerTests
@@ -17,7 +17,7 @@ public class PlanMaintenanceJobCommandHandlerTests
         PlanMaintenanceJob command = new PlanMaintenanceJobCommandBuilder()
             .Build();
 
-        Mock<IMessagePublisher> messagePublisherMock = new Mock<IMessagePublisher>();
+        Mock<IOutboxSignal> outboxSignalMock = new Mock<IOutboxSignal>();
         Mock<IEventSourceRepository<WorkshopPlanning>> repoMock =
             new Mock<IEventSourceRepository<WorkshopPlanning>>();
 
@@ -34,29 +34,21 @@ public class PlanMaintenanceJobCommandHandlerTests
             ))
             .Returns(Task.CompletedTask);
 
-        messagePublisherMock
-            .Setup(m => m.PublishMessageAsync(
-                It.Is<string>(p => p == "MaintenanceJobPlanned"),
-                It.IsAny<object>(),
-                ""))
-            .Returns(Task.CompletedTask);
-
         PlanMaintenanceJobCommandHandler sut =
-            new PlanMaintenanceJobCommandHandler(messagePublisherMock.Object, repoMock.Object);
+            new PlanMaintenanceJobCommandHandler(outboxSignalMock.Object, repoMock.Object);
 
         // act
         WorkshopPlanning result = await sut.HandleCommandAsync(date, command);
 
         // assert
-        messagePublisherMock.VerifyAll();
-        messagePublisherMock.VerifyNoOtherCalls();
+        outboxSignalMock.Verify(m => m.Notify(), Times.Once());
         repoMock.VerifyAll();
         repoMock.VerifyNoOtherCalls();
         Assert.IsInstanceOfType<WorkshopPlanning>(result);
     }
 
     [TestMethod]
-    public async Task Given_A_Non_Existing_Job_The_Handler_Should_Return_Null()
+    public async Task Given_A_Non_Existing_Planning_The_Handler_Should_Create_It()
     {
         // arrange
         DateTime date = DateTime.Today;
@@ -64,7 +56,7 @@ public class PlanMaintenanceJobCommandHandlerTests
         PlanMaintenanceJob command = new PlanMaintenanceJobCommandBuilder()
             .Build();
 
-        Mock<IMessagePublisher> messagePublisherMock = new Mock<IMessagePublisher>();
+        Mock<IOutboxSignal> outboxSignalMock = new Mock<IOutboxSignal>();
         Mock<IEventSourceRepository<WorkshopPlanning>> repoMock =
             new Mock<IEventSourceRepository<WorkshopPlanning>>();
 
@@ -83,31 +75,41 @@ public class PlanMaintenanceJobCommandHandlerTests
             ))
             .Returns(Task.CompletedTask);
 
-        messagePublisherMock
-            .Setup(m => m.PublishMessageAsync(
-                It.Is<string>(p => p == "WorkshopPlanningCreated"),
-                It.IsAny<object>(),
-                ""))
-            .Returns(Task.CompletedTask);
-
-        messagePublisherMock
-            .Setup(m => m.PublishMessageAsync(
-                It.Is<string>(p => p == "MaintenanceJobPlanned"),
-                It.IsAny<object>(),
-                ""))
-            .Returns(Task.CompletedTask);
-
         PlanMaintenanceJobCommandHandler sut =
-            new PlanMaintenanceJobCommandHandler(messagePublisherMock.Object, repoMock.Object);
+            new PlanMaintenanceJobCommandHandler(outboxSignalMock.Object, repoMock.Object);
 
         // act
         WorkshopPlanning result = await sut.HandleCommandAsync(date, command);
 
         // assert
-        messagePublisherMock.VerifyAll();
-        messagePublisherMock.VerifyNoOtherCalls();
+        outboxSignalMock.Verify(m => m.Notify(), Times.Once());
         repoMock.VerifyAll();
         repoMock.VerifyNoOtherCalls();
         Assert.IsInstanceOfType<WorkshopPlanning>(result);
+    }
+
+    [TestMethod]
+    public async Task Failed_Save_Should_Not_Signal_The_Outbox()
+    {
+        // arrange
+        DateTime date = DateTime.Today;
+        PlanMaintenanceJob command = new PlanMaintenanceJobCommandBuilder().Build();
+
+        Mock<IOutboxSignal> outboxSignalMock = new Mock<IOutboxSignal>();
+        Mock<IEventSourceRepository<WorkshopPlanning>> repoMock =
+            new Mock<IEventSourceRepository<WorkshopPlanning>>();
+        repoMock
+            .Setup(m => m.GetByIdAsync(It.IsAny<string>()))
+            .Returns(Task.FromResult<WorkshopPlanning>(null));
+        repoMock
+            .Setup(m => m.SaveAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<IEnumerable<Event>>()))
+            .ThrowsAsync(new ConcurrencyException());
+
+        PlanMaintenanceJobCommandHandler sut =
+            new PlanMaintenanceJobCommandHandler(outboxSignalMock.Object, repoMock.Object);
+
+        // act & assert
+        await Assert.ThrowsExactlyAsync<ConcurrencyException>(() => sut.HandleCommandAsync(date, command));
+        outboxSignalMock.Verify(m => m.Notify(), Times.Never());
     }
 }

@@ -1,4 +1,4 @@
-namespace InvoiceService.UnitTests.InvoiceWorkerTests;
+namespace Pitstop.InvoiceService.UnitTests.InvoiceWorkerTests;
 
 [TestClass]
 public class HandleDayHasPassedTests
@@ -11,13 +11,16 @@ public class HandleDayHasPassedTests
 
         Mock<IMessageHandler> messageHandlerMock = new Mock<IMessageHandler>();
         Mock<IInvoiceRepository> repoMock = new Mock<IInvoiceRepository>();
+        repoMock
+            .Setup(r => r.GetUnsentInvoicesAsync())
+            .ReturnsAsync(Enumerable.Empty<Invoice>());
         Mock<IEmailCommunicator> emailMock = new Mock<IEmailCommunicator>();
 
         repoMock
             .Setup(r => r.GetMaintenanceJobsToBeInvoicedAsync())
             .ReturnsAsync(Enumerable.Empty<MaintenanceJob>());
 
-        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("DayHasPassed", json);
@@ -45,6 +48,9 @@ public class HandleDayHasPassedTests
 
         Mock<IMessageHandler> messageHandlerMock = new Mock<IMessageHandler>();
         Mock<IInvoiceRepository> repoMock = new Mock<IInvoiceRepository>();
+        repoMock
+            .Setup(r => r.GetUnsentInvoicesAsync())
+            .ReturnsAsync(Enumerable.Empty<Invoice>());
         Mock<IEmailCommunicator> emailMock = new Mock<IEmailCommunicator>();
 
         repoMock
@@ -63,11 +69,15 @@ public class HandleDayHasPassedTests
                 i.Amount == 37.00M)))
             .Returns(Task.CompletedTask);
 
+        repoMock
+            .Setup(r => r.MarkInvoiceAsSentAsync(It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+
         emailMock
             .Setup(e => e.SendEmailAsync(It.IsAny<MailMessage>()))
             .Returns(Task.CompletedTask);
 
-        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("DayHasPassed", json);
@@ -102,6 +112,9 @@ public class HandleDayHasPassedTests
 
         Mock<IMessageHandler> messageHandlerMock = new Mock<IMessageHandler>();
         Mock<IInvoiceRepository> repoMock = new Mock<IInvoiceRepository>();
+        repoMock
+            .Setup(r => r.GetUnsentInvoicesAsync())
+            .ReturnsAsync(Enumerable.Empty<Invoice>());
         Mock<IEmailCommunicator> emailMock = new Mock<IEmailCommunicator>();
 
         repoMock
@@ -121,11 +134,15 @@ public class HandleDayHasPassedTests
                 i.Amount == 55.50M)))
             .Returns(Task.CompletedTask);
 
+        repoMock
+            .Setup(r => r.MarkInvoiceAsSentAsync(It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+
         emailMock
             .Setup(e => e.SendEmailAsync(It.IsAny<MailMessage>()))
             .Returns(Task.CompletedTask);
 
-        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("DayHasPassed", json);
@@ -161,6 +178,9 @@ public class HandleDayHasPassedTests
 
         Mock<IMessageHandler> messageHandlerMock = new Mock<IMessageHandler>();
         Mock<IInvoiceRepository> repoMock = new Mock<IInvoiceRepository>();
+        repoMock
+            .Setup(r => r.GetUnsentInvoicesAsync())
+            .ReturnsAsync(Enumerable.Empty<Invoice>());
         Mock<IEmailCommunicator> emailMock = new Mock<IEmailCommunicator>();
 
         repoMock
@@ -183,11 +203,15 @@ public class HandleDayHasPassedTests
             .Setup(r => r.RegisterInvoiceAsync(It.Is<Invoice>(i => i.CustomerId == customer2.CustomerId)))
             .Returns(Task.CompletedTask);
 
+        repoMock
+            .Setup(r => r.MarkInvoiceAsSentAsync(It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+
         emailMock
             .Setup(e => e.SendEmailAsync(It.IsAny<MailMessage>()))
             .Returns(Task.CompletedTask);
 
-        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object);
+        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
 
         // act
         await sut.HandleMessageAsync("DayHasPassed", json);
@@ -197,6 +221,61 @@ public class HandleDayHasPassedTests
         repoMock.VerifyNoOtherCalls();
         // Two separate emails: one per customer
         emailMock.Verify(e => e.SendEmailAsync(It.IsAny<MailMessage>()), Times.Exactly(2));
+        emailMock.VerifyNoOtherCalls();
+    }
+    [TestMethod]
+    public async Task HandleMessage_With_DayHasPassed_And_Amount_Above_999_99_Should_Register_The_Full_Amount()
+    {
+        // arrange
+        string json = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+
+        Customer customer = new CustomerBuilder().Build();
+
+        // 60 hours × €18.50 = €1110.00, which overflowed the former decimal(5,2) Amount column.
+        MaintenanceJob job = new MaintenanceJobBuilder()
+            .WithCustomerId(customer.CustomerId)
+            .WithStartTime(DateTime.Today.AddDays(-3))
+            .WithEndTime(DateTime.Today.AddDays(-3).AddHours(60))
+            .Build();
+
+        Mock<IMessageHandler> messageHandlerMock = new Mock<IMessageHandler>();
+        Mock<IInvoiceRepository> repoMock = new Mock<IInvoiceRepository>();
+        repoMock
+            .Setup(r => r.GetUnsentInvoicesAsync())
+            .ReturnsAsync(Enumerable.Empty<Invoice>());
+        Mock<IEmailCommunicator> emailMock = new Mock<IEmailCommunicator>();
+
+        repoMock
+            .Setup(r => r.GetMaintenanceJobsToBeInvoicedAsync())
+            .ReturnsAsync(new[] { job });
+
+        repoMock
+            .Setup(r => r.GetCustomerAsync(It.Is<string>(id => id == customer.CustomerId)))
+            .ReturnsAsync(customer);
+
+        repoMock
+            .Setup(r => r.RegisterInvoiceAsync(It.Is<Invoice>(i =>
+                i.CustomerId == customer.CustomerId &&
+                i.Amount == 1110.00M)))
+            .Returns(Task.CompletedTask);
+
+        repoMock
+            .Setup(r => r.MarkInvoiceAsSentAsync(It.IsAny<string>()))
+            .Returns(Task.CompletedTask);
+
+        emailMock
+            .Setup(e => e.SendEmailAsync(It.IsAny<MailMessage>()))
+            .Returns(Task.CompletedTask);
+
+        InvoiceWorker sut = new InvoiceWorker(messageHandlerMock.Object, repoMock.Object, emailMock.Object, TimeProvider.System);
+
+        // act
+        await sut.HandleMessageAsync("DayHasPassed", json);
+
+        // assert
+        repoMock.VerifyAll();
+        repoMock.VerifyNoOtherCalls();
+        emailMock.VerifyAll();
         emailMock.VerifyNoOtherCalls();
     }
 }

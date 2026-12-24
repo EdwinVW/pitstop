@@ -21,4 +21,18 @@ public class CustomerRegistered : Event
         TelephoneNumber = telephoneNumber;
         EmailAddress = emailAddress;
     }
+
+    public static CustomerRegistered CreateFrom(Customer customer)
+    {
+        return new CustomerRegistered(
+            Guid.NewGuid(),
+            customer.CustomerId,
+            customer.Name,
+            customer.Address,
+            customer.PostalCode,
+            customer.City,
+            customer.TelephoneNumber,
+            customer.EmailAddress
+        );
+    }
 }

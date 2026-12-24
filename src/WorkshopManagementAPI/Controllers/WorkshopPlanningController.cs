@@ -1,7 +1,11 @@
 ﻿namespace Pitstop.WorkshopManagementAPI.Controllers;
 
+/// <remarks>
+/// Domain exceptions (invalid value, business rule violation, job not found, concurrency conflict) are not
+/// caught here: <see cref="ErrorHandling.DomainExceptionHandler"/> turns them into ProblemDetails responses.
+/// </remarks>
 [Route("/api/[controller]")]
-public class WorkshopPlanningController : Controller
+public class WorkshopPlanningController : ControllerBase
 {
     private readonly IEventSourceRepository<WorkshopPlanning> _planningRepo;
     private readonly IPlanMaintenanceJobCommandHandler _planMaintenanceJobCommandHandler;
@@ -21,128 +25,81 @@ public class WorkshopPlanningController : Controller
     [Route("{planningDate}", Name = "GetByDate")]
     public async Task<IActionResult> GetByDate(DateTime planningDate)
     {
-        try
+        var aggregateId = WorkshopPlanningId.Create(planningDate);
+        var planning = await _planningRepo.GetByIdAsync(aggregateId);
+        if (planning == null)
         {
-            var aggregateId = WorkshopPlanningId.Create(planningDate);
-            var planning = await _planningRepo.GetByIdAsync(aggregateId);
-            if (planning == null)
-            {
-                return NotFound();
-            }
+            return NotFound();
+        }
 
-            return Ok(planning.MapToDTO());
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex.ToString());
-            throw;
-        }
+        return Ok(WorkshopPlanningDTO.CreateFrom(planning));
     }
 
     [HttpGet]
     [Route("{planningDate}/jobs/{jobId}")]
     public async Task<IActionResult> GetMaintenanceJobAsync(DateTime planningDate, Guid jobId)
     {
-        if (ModelState.IsValid)
+        if (!ModelState.IsValid)
         {
-            try
-            {
-                // get planning
-                var aggregateId = WorkshopPlanningId.Create(planningDate);
-                var planning = await _planningRepo.GetByIdAsync(aggregateId);
-                if (planning == null || planning.Jobs == null)
-                {
-                    return NotFound();
-                }
-                // get job
-                var job = planning.Jobs.FirstOrDefault(j => j.Id == jobId);
-                if (job == null)
-                {
-                    return NotFound();
-                }
-                return Ok(job.MapToDTO());
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex.ToString());
-                throw;
-            }
+            return ValidationProblemResult();
         }
-        return BadRequest();
+
+        var aggregateId = WorkshopPlanningId.Create(planningDate);
+        var planning = await _planningRepo.GetByIdAsync(aggregateId);
+        var job = planning?.Jobs?.FirstOrDefault(j => j.Id == jobId);
+        if (job == null)
+        {
+            return NotFound();
+        }
+        return Ok(MaintenanceJobDTO.CreateFrom(job));
     }
 
     [HttpPost]
     [Route("{planningDate}/jobs")]
     public async Task<IActionResult> PlanMaintenanceJobAsync(DateTime planningDate, [FromBody] PlanMaintenanceJob command)
     {
-        try
+        if (!ModelState.IsValid)
         {
-            if (ModelState.IsValid)
-            {
-                try
-                {
-                    // handle command
-                    WorkshopPlanning planning = await
-                        _planMaintenanceJobCommandHandler.HandleCommandAsync(planningDate, command);
-
-                    // handle result    
-                    if (planning == null)
-                    {
-                        return NotFound();
-                    }
-
-                    // return result
-                    return CreatedAtRoute("GetByDate", new { planningDate = planning.Id }, planning.MapToDTO());
-                }
-                catch (BusinessRuleViolationException ex)
-                {
-                    return StatusCode(StatusCodes.Status409Conflict, new BusinessRuleViolation { ErrorMessage = ex.Message });
-                }
-            }
-            return BadRequest();
+            return ValidationProblemResult();
         }
-        catch (ConcurrencyException)
-        {
-            string errorMessage = "Unable to save changes. " +
-                "Try again, and if the problem persists " +
-                "see your system administrator.";
-            Log.Error(errorMessage);
-            ModelState.AddModelError("ErrorMessage", errorMessage);
-            return StatusCode(StatusCodes.Status500InternalServerError);
-        }
+
+        WorkshopPlanning planning = await _planMaintenanceJobCommandHandler.HandleCommandAsync(planningDate, command);
+
+        // The route value must be the date string: the WorkshopPlanningId object itself isn't a valid route value.
+        return CreatedAtRoute("GetByDate", new { planningDate = planning.Id.Value }, WorkshopPlanningDTO.CreateFrom(planning));
     }
 
     [HttpPut]
     [Route("{planningDate}/jobs/{jobId}/finish")]
     public async Task<IActionResult> FinishMaintenanceJobAsync(DateTime planningDate, Guid jobId, [FromBody] FinishMaintenanceJob command)
     {
-        try
+        if (!ModelState.IsValid)
         {
-            if (ModelState.IsValid)
-            {
-                // handle command
-                WorkshopPlanning planning = await
-                    _finishMaintenanceJobCommandHandler.HandleCommandAsync(planningDate, command);
-
-                // handle result    
-                if (planning == null)
-                {
-                    return NotFound();
-                }
-
-                // return result
-                return Ok();
-            }
-            return BadRequest();
+            return ValidationProblemResult();
         }
-        catch (ConcurrencyException)
+
+        if (command.JobId != jobId)
         {
-            string errorMessage = "Unable to save changes. " +
-                "Try again, and if the problem persists " +
-                "see your system administrator.";
-            Log.Error(errorMessage);
-            ModelState.AddModelError("", errorMessage);
-            return StatusCode(StatusCodes.Status500InternalServerError);
+            ModelState.AddModelError(nameof(command.JobId),
+                $"The job id in the body ({command.JobId}) doesn't match the job id in the URL ({jobId}).");
+            return ValidationProblemResult();
         }
+
+        WorkshopPlanning planning = await _finishMaintenanceJobCommandHandler.HandleCommandAsync(planningDate, command);
+        if (planning == null)
+        {
+            return NotFound();
+        }
+
+        return Ok();
+    }
+
+    /// <remarks>
+    /// Built directly (instead of with ValidationProblem()) so it doesn't depend on a ProblemDetailsFactory
+    /// from the request services, which keeps the controller unit-testable.
+    /// </remarks>
+    private BadRequestObjectResult ValidationProblemResult()
+    {
+        return BadRequest(new ValidationProblemDetails(ModelState) { Status = StatusCodes.Status400BadRequest });
     }
 }

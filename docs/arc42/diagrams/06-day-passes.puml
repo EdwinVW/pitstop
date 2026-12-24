@@ -6,16 +6,28 @@ participant "Invoice Service" as IS
 database "SQL Server" as DB
 participant "MailDev (SMTP)" as Mail
 
-TS -> MQ : Publish DayHasPassed
+TS -> TS : Check date every minute
+TS -> MQ : Publish DayHasPassed (Date)\n(first check after local midnight)
 
 MQ ->> NS : Deliver DayHasPassed
-NS -> DB : Query jobs planned for today
+NS -> DB : Query jobs planned on Date
 DB --> NS : Job list with customer data
-NS -> Mail : Send notification emails
+loop each customer (failure: log and skip)
+    NS -> Mail : Send notification email
+end
 
 MQ ->> IS : Deliver DayHasPassed
+IS -> DB : Query unsent invoices (Sent = 0)
+loop each unsent invoice
+    IS -> Mail : Resend invoice email
+    IS -> DB : Mark invoice as sent
+end
 IS -> DB : Query finished uninvoiced jobs
-DB --> IS : Job list with customer data
-IS -> IS : Generate HTML invoices
-IS -> Mail : Send invoice emails to PrestoPrint
+DB --> IS : Job list
+loop each customer (failure: log and skip)
+    IS -> IS : Generate HTML invoice
+    IS -> DB : Store invoice (Sent = 0) and mark jobs\nas invoiced (one transaction)
+    IS -> Mail : Send invoice email to PrestoPrint
+    IS -> DB : Mark invoice as sent (Sent = 1)
+end
 @enduml

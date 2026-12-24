@@ -1,14 +1,14 @@
-﻿@model Pitstop.WebApp.ViewModels.WorkshopManagementViewModel
+@model Pitstop.WebApp.ViewModels.WorkshopManagementViewModel
 @{
     ViewData["Title"] = "Workshop Management";
 }
 <h3 id="PageTitle">Workshop Management - overview</h3>
 
-<div style="margin-top: 10px; margin-bottom: 10px;">
-    <a asp-action="Index" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd")" class="btn btn-default"><</a>
-    <span class="text-primary"><b>@Model.Date.ToString("dd-MM-yyyy")</b></span>
-    <a asp-action="Index" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.AddDays(1).ToString("yyyy-MM-dd")" class="btn btn-default">></a>
-    <a asp-action="Index" asp-controller="WorkshopManagement" asp-route-planningDate="@DateTime.Now.ToString("yyyy-MM-dd")" class="btn btn-default">Today</a>
+<div class="d-flex align-items-center gap-2 my-2">
+    <a asp-action="Index" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="btn btn-secondary" aria-label="Previous day">&lt;</a>
+    <span class="text-primary"><b>@Model.Date.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</b></span>
+    <a asp-action="Index" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="btn btn-secondary" aria-label="Next day">&gt;</a>
+    <a asp-action="Index" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="btn btn-secondary">Today</a>
 </div>
 
 <table class="table">
@@ -24,18 +24,17 @@
     <tbody>
         @foreach (var job in Model.MaintenanceJobs)
         {
-            <tr class="clickable @(job.Status == "Completed" ? "completedjob" : "")" onclick="location.href = '@(Url.Action("Details", "WorkshopManagement", new { planningDate = Model.Date.ToString("yyyy-MM-dd"), jobId = job.Id }))'">
+            <tr class="clickable @(job.Status == MaintenanceJobStatus.Completed ? "completedjob" : "")" onclick="location.href = '@(Url.Action("Details", "WorkshopManagement", new { planningDate = Model.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), jobId = job.Id }))'">
                 <td>@job.Status</td>
-                <td>@job.StartTime.ToString("HH:mm")</td>
-                <td>@job.EndTime.ToString("HH:mm")</td>
+                <td>@job.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture)</td>
+                <td>@job.EndTime.ToString("HH:mm", CultureInfo.InvariantCulture)</td>
                 <td>@job.Vehicle.Brand @job.Vehicle.Type [@job.Vehicle.LicenseNumber]</td>
                 <td>@job.Description</td>
             </tr>
         }
     </tbody>
 </table>
-@if(Model.Date.Date >= DateTime.Now.Date)
+@if (Model.Date.Date >= Model.Today)
 {
-    <a id="RegisterMaintenanceJobButton" asp-action="New" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.ToString("yyyy-MM-dd")" class="btn btn-default">Schedule Maintenance</a>
+    <a id="RegisterMaintenanceJobButton" asp-action="New" asp-controller="WorkshopManagement" asp-route-planningDate="@Model.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" class="btn btn-secondary">Schedule Maintenance</a>
 }
-

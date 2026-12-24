@@ -8,7 +8,8 @@ public class MaintenanceJob : Entity<Guid>
     public string Description { get; private set; }
     public Timeslot ActualTimeslot { get; private set; }
     public string Notes { get; private set; }
-    public string Status => (ActualTimeslot == null) ? "Planned" : "Completed";
+    // The one place where the status is determined; the API returns it, and the WebApp shows it.
+    public MaintenanceJobStatus Status => (ActualTimeslot == null) ? MaintenanceJobStatus.Planned : MaintenanceJobStatus.Completed;
 
     public MaintenanceJob(Guid id) : base(id)
     {

@@ -9,8 +9,9 @@ builder.Host.UseSerilog((context, logContext) =>
 
 // add repo
 var eventStoreConnectionString = builder.Configuration.GetConnectionString("EventStoreCN");
-builder.Services.AddTransient<IEventSourceRepository<WorkshopPlanning>>((sp) => 
-    new SqlServerWorkshopPlanningEventSourceRepository(eventStoreConnectionString));
+builder.Services.AddSingleton(new SqlServerWorkshopPlanningEventSourceRepository(eventStoreConnectionString, TimeProvider.System));
+builder.Services.AddSingleton<IEventSourceRepository<WorkshopPlanning>>((sp) =>
+    sp.GetRequiredService<SqlServerWorkshopPlanningEventSourceRepository>());
 
 var workshopManagementConnectionString = builder.Configuration.GetConnectionString("WorkshopManagementCN");
 builder.Services.AddTransient<IVehicleRepository>((sp) => new SqlServerRefDataRepository(workshopManagementConnectionString));
@@ -19,13 +20,21 @@ builder.Services.AddTransient<ICustomerRepository>((sp) => new SqlServerRefDataR
 // add messagepublisher
 builder.Services.UseRabbitMQMessagePublisher(builder.Configuration);
 
+// Transactional outbox: the command handlers only store events; the outbox dispatcher publishes them.
+// The event store is the outbox (unpublished events have Published = 0).
+builder.Services.AddOutbox(_ => new SqlServerWorkshopPlanningOutboxStore(eventStoreConnectionString));
+
 // add commandhandlers
 builder.Services.AddCommandHandlers();
 
-// Add framework services.
+// Add framework services (endpoint routing; the commands and events are (de)serialized with Newtonsoft.Json).
 builder.Services
-    .AddMvc((options) => options.EnableEndpointRouting = false)
+    .AddControllers()
     .AddNewtonsoftJson();
+
+// Errors are returned as ProblemDetails; domain exceptions get their own status code (400/404/409).
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 
 // Register the Swagger generator, defining one or more Swagger documents
 builder.Services.AddSwaggerGen(c =>
@@ -38,17 +47,12 @@ builder.Services.AddHealthChecks()
     .AddSqlServer(eventStoreConnectionString, name: "EventStoreHC")
     .AddSqlServer(workshopManagementConnectionString, name: "WorkshopManagementStoreHC");
 
-// Setup MVC
-builder.Services.AddControllers();
-
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseDeveloperExceptionPage();
-}
+// Create or upgrade the event store once, before requests are handled.
+await app.Services.GetRequiredService<SqlServerWorkshopPlanningEventSourceRepository>().InitializeDatabaseAsync();
 
-app.UseMvc();
+app.UseExceptionHandler();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 

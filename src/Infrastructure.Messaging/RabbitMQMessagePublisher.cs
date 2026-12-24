@@ -3,7 +3,11 @@
 /// <summary>
 /// RabbitMQ implementation of the MessagePublisher.
 /// </summary>
-public sealed class RabbitMQMessagePublisher : IMessagePublisher, IDisposable
+/// <remarks>
+/// Intended to be used as a singleton: it holds one long-lived connection and channel to the broker and is safe
+/// for concurrent use. Dispose it (the DI container does this on shutdown) to close the connection.
+/// </remarks>
+public sealed class RabbitMQMessagePublisher : IMessagePublisher, IAsyncDisposable, IDisposable
 {
     private const int DEFAULT_PORT = 5672;
     private const string DEFAULT_VIRTUAL_HOST = "/";
@@ -19,6 +23,10 @@ public sealed class RabbitMQMessagePublisher : IMessagePublisher, IDisposable
 
     // Guards connection setup so concurrent publish calls don't each create a connection.
     private readonly SemaphoreSlim _connectLock = new(1, 1);
+
+    // Serializes publishes: a channel must not be used for concurrent publishes, and as a singleton
+    // this publisher is called from multiple requests at the same time.
+    private readonly SemaphoreSlim _publishLock = new(1, 1);
 
     public RabbitMQMessagePublisher(string host, string username, string password, string exchange, int port)
     : this(new List<string>() { host }, DEFAULT_VIRTUAL_HOST, username, password, exchange, port)
@@ -84,7 +92,16 @@ public sealed class RabbitMQMessagePublisher : IMessagePublisher, IDisposable
         {
             Headers = new Dictionary<string, object> { { "MessageType", messageType } }
         };
-        await _channel.BasicPublishAsync(_exchange, routingKey, false, properties, body);
+
+        await _publishLock.WaitAsync();
+        try
+        {
+            await _channel.BasicPublishAsync(_exchange, routingKey, false, properties, body);
+        }
+        finally
+        {
+            _publishLock.Release();
+        }
     }
 
     private async Task EnsureConnectedAsync()
@@ -142,16 +159,28 @@ public sealed class RabbitMQMessagePublisher : IMessagePublisher, IDisposable
         }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
-        _channel?.Dispose();
-        _channel = null;
-        _connection?.Dispose();
-        _connection = null;
+        if (_channel != null)
+        {
+            await _channel.DisposeAsync();
+            _channel = null;
+        }
+
+        if (_connection != null)
+        {
+            await _connection.DisposeAsync();
+            _connection = null;
+        }
+
+        _connectLock.Dispose();
+        _publishLock.Dispose();
     }
 
-    ~RabbitMQMessagePublisher()
+    public void Dispose()
     {
-        Dispose();
+        // Blocking on the async dispose is acceptable here: it only runs when a caller (or a container)
+        // disposes synchronously, typically at shutdown. Async callers use DisposeAsync.
+        DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 }

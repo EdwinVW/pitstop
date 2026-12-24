@@ -8,7 +8,6 @@ public class MaintenanceJobBuilder
     public DateTime StartTime { get; private set; }
     public DateTime EndTime { get; private set; }
     public string Description { get; private set; }
-    public string Status { get; private set; }
     public CustomerBuilder CustomerBuilder { get; private set; }
     public VehicleBuilder VehicleBuilder { get; private set; }
 
@@ -32,12 +31,6 @@ public class MaintenanceJobBuilder
     public MaintenanceJobBuilder WithEndTime(DateTime endTime)
     {
         EndTime = endTime;
-        return this;
-    }
-
-    public MaintenanceJobBuilder WithStatus(string status)
-    {
-        Status = status;
         return this;
     }
 

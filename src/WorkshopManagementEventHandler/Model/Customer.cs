@@ -1,4 +1,4 @@
-﻿namespace Pitstop.WorkshopManagementEventHandler;
+﻿namespace Pitstop.WorkshopManagementEventHandler.Model;
 
 public class Customer
 {

@@ -1,4 +1,4 @@
-﻿@model Pitstop.WebApp.ViewModels.VehicleManagementDetailsViewModel
+@model Pitstop.WebApp.ViewModels.VehicleManagementDetailsViewModel
 @{
     ViewData["Title"] = "Vehicle Details";
 }
@@ -8,24 +8,21 @@
 <table class="table">
     <tbody>
         <tr>
-            <td width="150">License Number :</td>
+            <td class="details-label">License Number :</td>
             <td><b>@Model.Vehicle.LicenseNumber</b></td>
         </tr>
         <tr>
-            <td width="150">Brand :</td>
+            <td class="details-label">Brand :</td>
             <td><b>@Model.Vehicle.Brand</b></td>
         </tr>
         <tr>
-            <td width="150">Type :</td>
+            <td class="details-label">Type :</td>
             <td><b>@Model.Vehicle.Type</b></td>
         </tr>
         <tr>
-            <td width="150">Owner :</td>
+            <td class="details-label">Owner :</td>
             <td><b><a href='@(Url.Action("Details", "CustomerManagement", new { id = Model.Vehicle.OwnerId }))'>@Model.Owner</a></b></td>
         </tr>
     </tbody>
 </table>
-<span><a id="BackButton" asp-action="Index" asp-controller="VehicleManagement" class="btn btn-default">Back</a></span>
-
-
-
+<a id="BackButton" asp-action="Index" asp-controller="VehicleManagement" class="btn btn-secondary">Back</a>

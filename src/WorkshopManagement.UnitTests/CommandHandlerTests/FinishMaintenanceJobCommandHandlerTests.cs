@@ -1,4 +1,4 @@
-namespace WorkshopManagement.UnitTests.CommandHandlerTests;
+namespace Pitstop.WorkshopManagement.UnitTests.CommandHandlerTests;
 
 [TestClass]
 public class FinishMaintenanceJobCommandHandlerTests
@@ -32,7 +32,7 @@ public class FinishMaintenanceJobCommandHandlerTests
             .WithActualEndTime(actualEndTime)
             .Build();
 
-        Mock<IMessagePublisher> messagePublisherMock = new Mock<IMessagePublisher>();
+        Mock<IOutboxSignal> outboxSignalMock = new Mock<IOutboxSignal>();
         Mock<IEventSourceRepository<WorkshopPlanning>> repoMock =
             new Mock<IEventSourceRepository<WorkshopPlanning>>();
 
@@ -49,22 +49,14 @@ public class FinishMaintenanceJobCommandHandlerTests
             ))
             .Returns(Task.CompletedTask);
 
-        messagePublisherMock
-            .Setup(m => m.PublishMessageAsync(
-                It.Is<string>(p => p == "MaintenanceJobFinished"),
-                It.IsAny<object>(),
-                ""))
-            .Returns(Task.CompletedTask);
-
         FinishMaintenanceJobCommandHandler sut =
-            new FinishMaintenanceJobCommandHandler(messagePublisherMock.Object, repoMock.Object);
+            new FinishMaintenanceJobCommandHandler(outboxSignalMock.Object, repoMock.Object);
 
         // act
         await sut.HandleCommandAsync(date, command);
 
         // assert
-        messagePublisherMock.VerifyAll();
-        messagePublisherMock.VerifyNoOtherCalls();
+        outboxSignalMock.Verify(m => m.Notify(), Times.Once());
         repoMock.VerifyAll();
         repoMock.VerifyNoOtherCalls();
     }
@@ -84,7 +76,7 @@ public class FinishMaintenanceJobCommandHandlerTests
             .WithActualEndTime(actualEndTime)
             .Build();
 
-        Mock<IMessagePublisher> messagePublisherMock = new Mock<IMessagePublisher>();
+        Mock<IOutboxSignal> outboxSignalMock = new Mock<IOutboxSignal>();
         Mock<IEventSourceRepository<WorkshopPlanning>> repoMock =
             new Mock<IEventSourceRepository<WorkshopPlanning>>();
 
@@ -93,14 +85,13 @@ public class FinishMaintenanceJobCommandHandlerTests
             .Returns(Task.FromResult<WorkshopPlanning>(null));
 
         FinishMaintenanceJobCommandHandler sut =
-            new FinishMaintenanceJobCommandHandler(messagePublisherMock.Object, repoMock.Object);
+            new FinishMaintenanceJobCommandHandler(outboxSignalMock.Object, repoMock.Object);
 
         // act
         var result = await sut.HandleCommandAsync(date, command);
 
         // assert
-        messagePublisherMock.VerifyAll();
-        messagePublisherMock.VerifyNoOtherCalls();
+        outboxSignalMock.Verify(m => m.Notify(), Times.Never());
         repoMock.VerifyAll();
         repoMock.VerifyNoOtherCalls();
         Assert.IsNull(result);

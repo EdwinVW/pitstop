@@ -1,4 +1,4 @@
-namespace WorkshopManagement.UnitTests.DomainTests;
+namespace Pitstop.WorkshopManagement.UnitTests.DomainTests;
 
 [TestClass]
 public class WorkshopPlanningTests
@@ -101,12 +101,16 @@ public class WorkshopPlanningTests
         PlanMaintenanceJobCommandBuilder commandBuilder = new PlanMaintenanceJobCommandBuilder()
             .WithVehicleBuilder(vehicleBuilder);
 
+        // Every command gets its own job id and vehicle, but the same timeslot.
         PlanMaintenanceJob command1 = commandBuilder.Build();
         vehicleBuilder.WithRandomLicenseNumber();
+        commandBuilder.MaintenanceJobBuilder.WithJobId(Guid.NewGuid());
         PlanMaintenanceJob command2 = commandBuilder.Build();
         vehicleBuilder.WithRandomLicenseNumber();
+        commandBuilder.MaintenanceJobBuilder.WithJobId(Guid.NewGuid());
         PlanMaintenanceJob command3 = commandBuilder.Build();
         vehicleBuilder.WithRandomLicenseNumber();
+        commandBuilder.MaintenanceJobBuilder.WithJobId(Guid.NewGuid());
         PlanMaintenanceJob command4 = commandBuilder.Build();
 
         // act
@@ -119,7 +123,7 @@ public class WorkshopPlanningTests
         });
 
         // assert
-        Assert.AreEqual("Maintenancejob overlaps with more than 3 other jobs.",
+        Assert.AreEqual("Maintenancejob overlaps with 3 or more other jobs. All 3 workstations are occupied.",
             thrownException.Message);
     }
 
@@ -132,14 +136,16 @@ public class WorkshopPlanningTests
                 new WorkshopPlanningCreatedEventBuilder().WithDate(date).Build()
             };
         WorkshopPlanning sut = new WorkshopPlanning(date, initializingEvents);
-        PlanMaintenanceJob command = new PlanMaintenanceJobCommandBuilder()
-            .Build();
+        var commandBuilder = new PlanMaintenanceJobCommandBuilder();
+        PlanMaintenanceJob command = commandBuilder.Build();
+        commandBuilder.MaintenanceJobBuilder.WithJobId(Guid.NewGuid()); // another job, same vehicle and timeslot
+        PlanMaintenanceJob parallelCommand = commandBuilder.Build();
 
         // act
         sut.PlanMaintenanceJob(command);
         var thrownException = Assert.Throws<BusinessRuleViolationException>(() =>
         {
-            sut.PlanMaintenanceJob(command); // parallel job for same vehicle
+            sut.PlanMaintenanceJob(parallelCommand); // parallel job for same vehicle
         });
 
         // assert
@@ -239,5 +245,130 @@ public class WorkshopPlanningTests
         // assert
         Assert.AreEqual("An already finished job can not be finished.",
             thrownException.Message);
+    }
+    [TestMethod]
+    public void Plan_Two_MaintenanceJobs_In_Parallel_For_The_Same_Vehicle_With_Different_Casing_Should_Throw_Exception()
+    {
+        // arrange
+        DateTime date = DateTime.Today;
+        var initializingEvents = new Event[] {
+                new WorkshopPlanningCreatedEventBuilder().WithDate(date).Build()
+            };
+        WorkshopPlanning sut = new WorkshopPlanning(date, initializingEvents);
+        PlanMaintenanceJob command = new PlanMaintenanceJobCommandBuilder()
+            .WithVehicleBuilder(new VehicleBuilder().WithLicenseNumber("AB-12-CD"))
+            .Build();
+
+        // Same vehicle and timeslot, but the license number is entered in lower case.
+        PlanMaintenanceJob lowerCaseCommand = new PlanMaintenanceJob(
+            Guid.NewGuid(), Guid.NewGuid(), command.StartTime, command.EndTime,
+            command.CustomerInfo,
+            ("ab-12-cd", command.VehicleInfo.Brand, command.VehicleInfo.Type),
+            command.Description);
+
+        // act
+        sut.PlanMaintenanceJob(command);
+        var thrownException = Assert.Throws<BusinessRuleViolationException>(() =>
+        {
+            sut.PlanMaintenanceJob(lowerCaseCommand);
+        });
+
+        // assert
+        Assert.AreEqual("Only 1 maintenance job can be executed on a vehicle during a certain time-slot.",
+            thrownException.Message);
+    }
+
+    [TestMethod]
+    public void Finish_An_Unknown_MaintenanceJob_Should_Throw_Exception()
+    {
+        // arrange
+        DateTime date = DateTime.Today;
+        var initializingEvents = new Event[] {
+                new WorkshopPlanningCreatedEventBuilder().WithDate(date).Build()
+            };
+        WorkshopPlanning sut = new WorkshopPlanning(date, initializingEvents);
+        Guid unknownJobId = Guid.NewGuid();
+        FinishMaintenanceJob command = new FinishMaintenanceJobCommandBuilder()
+            .WithJobId(unknownJobId)
+            .Build();
+
+        // act
+        var thrownException = Assert.Throws<MaintenanceJobNotFoundException>(() =>
+            sut.FinishMaintenanceJob(command));
+
+        // assert
+        Assert.AreEqual($"Maintenance job with id {unknownJobId} not found.", thrownException.Message);
+    }
+
+    [TestMethod]
+    public void Plan_MaintenanceJob_On_Another_Date_Than_The_Planning_Should_Throw_Exception()
+    {
+        // arrange
+        DateTime date = DateTime.Today;
+        var initializingEvents = new Event[] {
+                new WorkshopPlanningCreatedEventBuilder().WithDate(date).Build()
+            };
+        WorkshopPlanning sut = new WorkshopPlanning(date, initializingEvents);
+        PlanMaintenanceJob command = new PlanMaintenanceJobCommandBuilder()
+            .WithMaintenanceJobBuilder(new MaintenanceJobBuilder()
+                .WithStartTime(date.AddDays(1).AddHours(8))
+                .WithEndTime(date.AddDays(1).AddHours(10)))
+            .Build();
+
+        // act
+        var thrownException = Assert.Throws<BusinessRuleViolationException>(() => sut.PlanMaintenanceJob(command));
+
+        // assert
+        Assert.AreEqual($"A maintenance job must start on the date of the planning ({date:yyyy-MM-dd}).",
+            thrownException.Message);
+        Assert.AreEqual(0, sut.Jobs.Count);
+    }
+
+    [TestMethod]
+    public void Plan_MaintenanceJob_With_An_Existing_JobId_Should_Throw_Exception()
+    {
+        // arrange
+        DateTime date = DateTime.Today;
+        var initializingEvents = new Event[] {
+                new WorkshopPlanningCreatedEventBuilder().WithDate(date).Build()
+            };
+        WorkshopPlanning sut = new WorkshopPlanning(date, initializingEvents);
+        PlanMaintenanceJob command = new PlanMaintenanceJobCommandBuilder().Build();
+        sut.PlanMaintenanceJob(command);
+
+        // Same job id (a retried request), but another vehicle so the vehicle rule doesn't fire.
+        PlanMaintenanceJob retriedCommand = new PlanMaintenanceJob(Guid.NewGuid(), command.JobId,
+            command.StartTime, command.EndTime, command.CustomerInfo,
+            ("XY-99-ZZ", command.VehicleInfo.Brand, command.VehicleInfo.Type), command.Description);
+
+        // act
+        var thrownException = Assert.Throws<BusinessRuleViolationException>(() => sut.PlanMaintenanceJob(retriedCommand));
+
+        // assert
+        Assert.AreEqual($"A maintenance job with id {command.JobId} already exists in this planning.",
+            thrownException.Message);
+        Assert.AreEqual(1, sut.Jobs.Count);
+    }
+
+    [TestMethod]
+    public void Plan_MaintenanceJob_Should_Raise_Event_With_Normalized_LicenseNumber()
+    {
+        // arrange
+        DateTime date = DateTime.Today;
+        var initializingEvents = new Event[] {
+                new WorkshopPlanningCreatedEventBuilder().WithDate(date).Build()
+            };
+        WorkshopPlanning sut = new WorkshopPlanning(date, initializingEvents);
+        PlanMaintenanceJob template = new PlanMaintenanceJobCommandBuilder().Build();
+        PlanMaintenanceJob command = new PlanMaintenanceJob(Guid.NewGuid(), template.JobId,
+            template.StartTime, template.EndTime, template.CustomerInfo,
+            ("ab-12-cd", template.VehicleInfo.Brand, template.VehicleInfo.Type), template.Description);
+
+        // act
+        sut.PlanMaintenanceJob(command);
+
+        // assert
+        var e = sut.GetEvents().OfType<MaintenanceJobPlanned>().Single();
+        Assert.AreEqual("AB-12-CD", e.VehicleInfo.LicenseNumber);
     }
 }

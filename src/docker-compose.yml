@@ -1,7 +1,13 @@
+# Demo credentials – do not use outside local demo environments; see the README section on credentials.
+#
+# depends_on: infrastructure the services cannot start without (rabbitmq, sqlserver) is awaited with
+# condition: service_healthy. mailserver and the APIs (for the webapp) only use service_started:
+# the API HEALTHCHECKs run every 30s, so waiting for 'healthy' would slow down startup considerably.
 services:
 
   rabbitmq:
-    image: rabbitmq:3-management-alpine
+    # RabbitMQ 4.x can't start on data written by 3.x: after switching versions, wipe .containerdata/rabbitmq once.
+    image: rabbitmq:4.2-management-alpine
     container_name: rabbitmq
     volumes:
       - ./.containerdata/rabbitmq/var/lib/rabbitmq:/var/lib/rabbitmq
@@ -11,9 +17,15 @@ services:
       - "5672:5672"
     environment:
       - RABBITMQ_CONFIG_FILE=/etc/pitstop/rabbitmq.conf
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2022-CU18-ubuntu-22.04
     container_name: sqlserver
     volumes:
       # - ./.containerdata/sqlserver/mssql:/var/opt/mssql
@@ -27,16 +39,25 @@ services:
       - ACCEPT_EULA=Y
       - MSSQL_PID=Developer
       - MSSQL_SA_PASSWORD=8jkGh47hnDw89H@q8LN2
+    healthcheck:
+      # $$ escapes the $ for compose, so the variable is expanded by the shell inside the container.
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q \"SELECT 1\" -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   mailserver:
-    image: maildev/maildev:1.1.0
+    image: maildev/maildev:2.2.1
     container_name: mailserver
+    # MailDev 2.x runs as non-root and listens on 1025 (SMTP) and 1080 (web UI).
+    # Containers use mailserver:1025; the host keeps localhost:25 (Development settings) and localhost:4000.
     ports:
-      - "25:25"
-      - "4000:80"
+      - "25:1025"
+      - "4000:1080"
 
   logserver:
-    image: datalust/seq:latest
+    image: datalust/seq:2025.2
     container_name: logserver
     ports:
       - "5341:80"
@@ -48,8 +69,10 @@ services:
     image: pitstop/vehiclemanagementapi:1.0
     build: VehicleManagementAPI
     depends_on:
-      - rabbitmq
-      - sqlserver
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
     ports:
       - "5000"
     environment:
@@ -59,8 +82,10 @@ services:
     image: pitstop/customermanagementapi:1.0
     build: CustomerManagementAPI
     depends_on:
-      - rabbitmq
-      - sqlserver
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
     ports:
       - "5100"
     environment:
@@ -70,8 +95,10 @@ services:
     image: pitstop/workshopmanagementapi:1.0
     build: WorkshopManagementAPI
     depends_on:
-      - rabbitmq
-      - sqlserver
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
     ports:
       - "5200"
     environment:
@@ -82,7 +109,11 @@ services:
     build: AuditlogService
     container_name: auditlogservice
     depends_on:
-      - rabbitmq
+      rabbitmq:
+        condition: service_healthy
+    volumes:
+      # Keep the audit log when the container is recreated (same convention as the other .containerdata volumes).
+      - ./.containerdata/auditlog:/var/log/pitstop/auditlog
     environment:
       - DOTNET_ENVIRONMENT=Production
 
@@ -91,9 +122,12 @@ services:
     build: InvoiceService
     container_name: invoiceservice
     depends_on:
-      - rabbitmq
-      - sqlserver
-      - mailserver
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+      mailserver:
+        condition: service_started
     environment:
       - DOTNET_ENVIRONMENT=Production
 
@@ -102,9 +136,12 @@ services:
     build: NotificationService
     container_name: notificationservice
     depends_on:
-      - rabbitmq
-      - sqlserver
-      - mailserver
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
+      mailserver:
+        condition: service_started
     environment:
       - DOTNET_ENVIRONMENT=Production
 
@@ -113,7 +150,8 @@ services:
     build: TimeService
     container_name: timeservice
     depends_on:
-      - rabbitmq
+      rabbitmq:
+        condition: service_healthy
     environment:
       - DOTNET_ENVIRONMENT=Production
 
@@ -122,8 +160,10 @@ services:
     build: WorkshopManagementEventHandler
     container_name: workshopmanagementeventhandler
     depends_on:
-      - rabbitmq
-      - sqlserver
+      rabbitmq:
+        condition: service_healthy
+      sqlserver:
+        condition: service_healthy
     environment:
       - DOTNET_ENVIRONMENT=Production
 
@@ -132,9 +172,12 @@ services:
     build: WebApp
     container_name: webapp
     depends_on:
-      - customermanagementapi
-      - vehiclemanagementapi
-      - workshopmanagementapi
+      customermanagementapi:
+        condition: service_started
+      vehiclemanagementapi:
+        condition: service_started
+      workshopmanagementapi:
+        condition: service_started
     ports:
       - "7005:7005"
     environment:

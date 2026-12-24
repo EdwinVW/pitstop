@@ -1,6 +1,5 @@
-﻿namespace Pitstop.WebApp.ViewModels
+﻿namespace Pitstop.WebApp.ViewModels;
+
+public class WorkshopManagementOfflineViewModel
 {
-    public class WorkshopManagementOfflineViewModel
-    {
-    }
 }

@@ -19,12 +19,13 @@ spec:
         version: v1
     spec:
       containers:
-      - image: maildev/maildev:1.1.0
+      # MailDev 2.x runs as non-root and listens on 1025 (SMTP) and 1080 (web UI).
+      - image: maildev/maildev:2.2.1
         imagePullPolicy: IfNotPresent
         name: mailserver
         ports:
-        - containerPort: 25
-        - containerPort: 80
+        - containerPort: 1025
+        - containerPort: 1080
       restartPolicy: Always
 
 ---
@@ -40,12 +41,13 @@ metadata:
 spec:
   type: NodePort
   ports:
+  # The services connect to mailserver:1025 (see the Production appsettings of Invoice- and NotificationService).
   - name: "smtp"
-    port: 25
-    targetPort: 25
+    port: 1025
+    targetPort: 1025
   - name: "web"
     port: 4000
-    targetPort: 80
+    targetPort: 1080
     nodePort: 30002
   selector:
     app: mailserver

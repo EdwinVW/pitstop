@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Pitstop.CustomerManagementAPI.DataAccess
+namespace Pitstop.CustomerManagementAPI.Migrations
 {
     public partial class v1 : Migration
     {

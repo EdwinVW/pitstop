@@ -1,4 +1,4 @@
-namespace NotificationService.UnitTests.ModelTests;
+namespace Pitstop.NotificationService.UnitTests.ModelTests;
 
 [TestClass]
 public class CustomerTests

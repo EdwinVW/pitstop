@@ -11,13 +11,35 @@ public class RegisterMaintenanceJobPage : PitstopPage
 
     public async Task<RegisterMaintenanceJobPage> FillJobDetailsAsync(string startTime, string endTime, string description, string licenseNumber)
     {
+        // first, because waiting may reload the page (which clears the form)
+        await WaitForVehicleInReadModelAsync(licenseNumber);
+
         await Page.FillAsync("[name=\"StartTime\"]", startTime);
         await Page.FillAsync("[name=\"EndTime\"]", endTime);
         await Page.FillAsync("[name=\"Description\"]", description);
-
         await Page.SelectOptionAsync("#SelectedVehicleLicenseNumber", licenseNumber);
 
         return this;
+    }
+
+    /// <summary>
+    /// The vehicle list comes from the WorkshopManagement read model, which is filled asynchronously by the
+    /// WorkshopManagementEventHandler. Reload the page until the vehicle is in the list (or the timeout expires).
+    /// </summary>
+    private async Task WaitForVehicleInReadModelAsync(string licenseNumber)
+    {
+        string optionSelector = $"#SelectedVehicleLicenseNumber option[value=\"{licenseNumber}\"]";
+        DateTime deadline = DateTime.UtcNow + TestConstants.EventProcessingTimeout;
+        while (await Page.QuerySelectorAsync(optionSelector) == null)
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException(
+                    $"Vehicle {licenseNumber} did not show up within {TestConstants.EventProcessingTimeout.TotalSeconds} seconds.");
+            }
+            await Task.Delay(TestConstants.PollInterval);
+            await Page.ReloadAsync();
+        }
     }
 
     public async Task<WorkshopManagementPage> SubmitAsync()

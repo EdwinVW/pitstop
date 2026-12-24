@@ -20,7 +20,7 @@ Pitstop is a sample application based on a **Garage Management System** for a fi
 | 1        | **Learnability**    | The solution must be easy to understand for .NET developers who want to learn about microservices architecture, event-driven systems, DDD, CQRS, and event sourcing. |
 | 2        | **Demonstrability** | The system must be easy to run locally (Docker Compose) and on Kubernetes, so it can be used in conference talks and workshops. |
 | 3        | **Autonomy**        | Each service must be independently deployable and able to continue operating even when other services are temporarily unavailable. |
-| 4        | **Resilience**      | The system must handle transient failures gracefully using retry and circuit-breaker patterns. |
+| 4        | **Resilience**      | The system must handle transient failures gracefully (retries with backoff) and must never lose a message silently: an event is stored in the same transaction as its data (transactional outbox), a message that can't be processed is dead-lettered, and consumers are idempotent so it can be replayed safely. |
 
 ## 1.3 Stakeholders
 
