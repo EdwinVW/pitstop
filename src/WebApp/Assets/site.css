@@ -33,7 +33,9 @@ textarea {
     --bs-table-bg: lightgray;
 }
 
-/* Label/value tables on the details pages. */
+/* Label/value tables on the details pages: a fixed label width keeps the values aligned,
+   nowrap keeps long labels (e.g. "Telephonenumber :") on one line; the column grows if a label needs more room. */
 .details-label {
-    width: 150px;
+    width: 200px;
+    white-space: nowrap;
 }
