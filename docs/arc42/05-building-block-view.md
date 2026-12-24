@@ -105,7 +105,7 @@ The entire Pitstop system decomposes into the following top-level building block
 |--------|-------------|
 | **Responsibility** | Consumes all events from the message broker and appends them to an audit log for later reference. |
 | **Events handled** | All domain events. |
-| **Storage** | Daily text file `<yyyy-MM-dd>-auditlog.txt` in `/var/log/pitstop/auditlog` (no database). The day and the timestamp per entry come from the injected `TimeProvider` (local time). Docker Compose mounts this folder on `.containerdata/auditlog`; Kubernetes on the PersistentVolumeClaim `auditlog-pvc`. |
+| **Storage** | Daily text file `<yyyy-MM-dd>-auditlog.txt` in `/var/log/pitstop/auditlog` (no database). One line per message: `<timestamp> - MessageType: <type from the MessageType header>, Content: <message JSON>`. The day and the timestamp per entry come from the injected `TimeProvider` (local time). Docker Compose mounts this folder on `.containerdata/auditlog`; Kubernetes on the PersistentVolumeClaim `auditlog-pvc`. |
 | **Logging** | Only the message type and id go to Seq; the full message (which contains personal data) only goes to the audit file. |
 
 ### Infrastructure.Messaging (Shared Library)

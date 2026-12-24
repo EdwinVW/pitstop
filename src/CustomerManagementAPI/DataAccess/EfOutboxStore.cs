@@ -24,8 +24,8 @@ public class EfOutboxStore : IOutboxStore
             .Take(maxCount)
             .ToListAsync(cancellationToken);
 
-        // The stored JSON is published as a JObject: the publisher serializes it again with the same
-        // serializer, so the published message equals the stored one.
+        // The stored JSON is published as a JsonNode: the publisher serializes it again with the same
+        // serializer, and the node keeps the values as stored, so the published message equals the stored one.
         return messages
             .Select(m => new PendingOutboxMessage(
                 m.Sequence.ToString(CultureInfo.InvariantCulture),

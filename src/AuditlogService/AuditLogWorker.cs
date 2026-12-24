@@ -32,7 +32,10 @@ public class AuditLogWorker : IHostedService, IMessageHandlerCallback
     {
         // Local time: the file per day follows the calendar day of the environment the service runs in.
         DateTime now = _timeProvider.GetLocalNow().DateTime;
-        string logMessage = $"{now.ToString("yyyy-MM-dd HH:mm:ss:ffffff", CultureInfo.InvariantCulture)} - {message}{Environment.NewLine}";
+        // The type comes from the MessageType header: it is what the consumers act on, and it is there
+        // even when the content isn't valid JSON.
+        string logMessage = $"{now.ToString("yyyy-MM-dd HH:mm:ss:ffffff", CultureInfo.InvariantCulture)} - " +
+            $"MessageType: {messageType}, Content: {message}{Environment.NewLine}";
         string logFile = Path.Combine(_logPath, $"{now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}-auditlog.txt");
         await File.AppendAllTextAsync(logFile, logMessage);
 
@@ -48,7 +51,7 @@ public class AuditLogWorker : IHostedService, IMessageHandlerCallback
     {
         try
         {
-            return MessageSerializer.Deserialize(message)["MessageId"]?.ToString() ?? "[unknown]";
+            return MessageSerializer.GetMessageId(MessageSerializer.Deserialize(message)) ?? "[unknown]";
         }
         catch (Exception)
         {

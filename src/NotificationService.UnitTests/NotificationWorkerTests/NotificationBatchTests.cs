@@ -14,7 +14,7 @@ public class NotificationBatchTests
     [TestInitialize]
     public void Initialize()
     {
-        _dayHasPassedJson = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        _dayHasPassedJson = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
         _repoMock = new Mock<INotificationRepository>();
         _emailMock = new Mock<IEmailNotifier>();
         _sut = new NotificationWorker(new Mock<IMessageHandler>().Object, _repoMock.Object, _emailMock.Object, TimeProvider.System);

@@ -124,8 +124,8 @@ public class CustomersControllerTests
         var customer = (CustomerDTO)((OkObjectResult)result).Value;
         Assert.AreEqual("customer-1", customer.CustomerId);
         Assert.IsNull(customer.LoyaltyLevel);
-        // the v1 JSON has no LoyaltyLevel property at all
-        Assert.IsFalse(JObject.FromObject(customer).ContainsKey("LoyaltyLevel"));
+        // the v1 JSON (serialized with the web defaults the API uses) has no loyaltyLevel property at all
+        Assert.IsFalse(JsonSerializer.SerializeToNode(customer, new JsonSerializerOptions(JsonSerializerDefaults.Web)).AsObject().ContainsKey("loyaltyLevel"));
     }
 
     [TestMethod]

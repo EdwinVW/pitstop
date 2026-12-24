@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+﻿using System.Text.Json.Serialization;
 
 namespace Pitstop.CustomerManagementAPI.DTOs;
 
@@ -13,7 +13,7 @@ public class CustomerDTO
     public string EmailAddress { get; set; }
 
     // Left out of the JSON when the feature is off, so the response is the same as before the feature existed.
-    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? LoyaltyLevel { get; set; }
 
     public static CustomerDTO CreateFrom(Customer customer, bool includeLoyaltyLevel)

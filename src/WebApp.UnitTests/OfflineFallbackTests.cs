@@ -99,7 +99,7 @@ public class OfflineFallbackTests
         var api = new FakeApi(_ => throw new HttpRequestException("Connection refused"));
         var retryHandler = new TransientRetryHandler(TimeSpan.Zero) { InnerHandler = api };
         var httpClient = new HttpClient(retryHandler) { BaseAddress = new Uri("http://api/api") };
-        var settings = new RefitSettings { ContentSerializer = new NewtonsoftJsonContentSerializer() };
+        RefitSettings settings = RestClientRegistration.CreateRefitSettings();
         return RestService.ForGenerated<TClient>(httpClient, settings);
     }
 

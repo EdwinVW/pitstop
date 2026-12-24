@@ -31,20 +31,20 @@ public class InvoiceWorker : IHostedService, IMessageHandlerCallback
     {
         try
         {
-            JObject messageObject = MessageSerializer.Deserialize(message);
+            JsonNode messageNode = MessageSerializer.Deserialize(message);
             switch (messageType)
             {
                 case "CustomerRegistered":
-                    await HandleAsync(messageObject.ToObject<CustomerRegistered>());
+                    await HandleAsync(MessageSerializer.Deserialize<CustomerRegistered>(messageNode));
                     break;
                 case "MaintenanceJobPlanned":
-                    await HandleAsync(messageObject.ToObject<MaintenanceJobPlanned>());
+                    await HandleAsync(MessageSerializer.Deserialize<MaintenanceJobPlanned>(messageNode));
                     break;
                 case "MaintenanceJobFinished":
-                    await HandleAsync(messageObject.ToObject<MaintenanceJobFinished>());
+                    await HandleAsync(MessageSerializer.Deserialize<MaintenanceJobFinished>(messageNode));
                     break;
                 case "DayHasPassed":
-                    await HandleAsync(messageObject.ToObject<DayHasPassed>());
+                    await HandleAsync(MessageSerializer.Deserialize<DayHasPassed>(messageNode));
                     break;
             }
         }

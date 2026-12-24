@@ -26,29 +26,29 @@ public class EventHandlerWorker : IHostedService, IMessageHandlerCallback
 
     public async Task<bool> HandleMessageAsync(string messageType, string message)
     {
-        JObject messageObject = null;
+        JsonNode messageNode = null;
         try
         {
-            messageObject = MessageSerializer.Deserialize(message);
+            messageNode = MessageSerializer.Deserialize(message);
             switch (messageType)
             {
                 case "CustomerRegistered":
-                    await HandleAsync(messageObject.ToObject<CustomerRegistered>());
+                    await HandleAsync(MessageSerializer.Deserialize<CustomerRegistered>(messageNode));
                     break;
                 case "VehicleRegistered":
-                    await HandleAsync(messageObject.ToObject<VehicleRegistered>());
+                    await HandleAsync(MessageSerializer.Deserialize<VehicleRegistered>(messageNode));
                     break;
                 case "MaintenanceJobPlanned":
-                    await HandleAsync(messageObject.ToObject<MaintenanceJobPlanned>());
+                    await HandleAsync(MessageSerializer.Deserialize<MaintenanceJobPlanned>(messageNode));
                     break;
                 case "MaintenanceJobFinished":
-                    await HandleAsync(messageObject.ToObject<MaintenanceJobFinished>());
+                    await HandleAsync(MessageSerializer.Deserialize<MaintenanceJobFinished>(messageNode));
                     break;
             }
         }
         catch (Exception ex)
         {
-            string messageId = messageObject?["MessageId"]?.Value<string>() ?? "[unknown]";
+            string messageId = MessageSerializer.GetMessageId(messageNode) ?? "[unknown]";
             Log.Error(ex, "Error while handling {MessageType} message with id {MessageId}.", messageType, messageId);
 
             // Returning false makes the message-handler move the message to the dead-letter queue,

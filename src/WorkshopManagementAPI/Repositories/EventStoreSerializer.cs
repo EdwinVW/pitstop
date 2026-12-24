@@ -5,28 +5,31 @@ namespace Pitstop.WorkshopManagementAPI.Repositories;
 /// </summary>
 internal static class EventStoreSerializer
 {
-    private static readonly JsonSerializerSettings _serializerSettings;
+    private static readonly JsonSerializerOptions _serializerOptions;
 
     static EventStoreSerializer()
     {
-        _serializerSettings = new JsonSerializerSettings();
-        _serializerSettings.Formatting = Formatting.Indented;
-        _serializerSettings.Converters.Add(new StringEnumConverter
+        _serializerOptions = new JsonSerializerOptions
         {
-            NamingStrategy = new CamelCaseNamingStrategy()
-        });
+            WriteIndented = true,
+            // Events are classes with public readonly fields that are set through their constructor.
+            IncludeFields = true,
+            PropertyNameCaseInsensitive = true
+        };
+        _serializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
     }
 
     public static string Serialize(Event eventData)
     {
-        return JsonConvert.SerializeObject(eventData, _serializerSettings);
+        // System.Text.Json serializes by the declared type; pass the runtime type so the fields of the
+        // concrete event are written too (and not only those of Event).
+        return JsonSerializer.Serialize(eventData, eventData.GetType(), _serializerOptions);
     }
 
     /// <exception cref="InvalidOperationException">The message type is not registered in <see cref="EventTypes"/>.</exception>
     public static Event Deserialize(string messageType, string eventData)
     {
         Type eventType = EventTypes.GetType(messageType);
-        JObject obj = JsonConvert.DeserializeObject<JObject>(eventData, _serializerSettings);
-        return obj.ToObject(eventType) as Event;
+        return JsonSerializer.Deserialize(eventData, eventType, _serializerOptions) as Event;
     }
 }

@@ -11,7 +11,7 @@ public class HandleMessageResultTests
     public async Task HandleMessage_That_Is_Handled_Should_Return_True()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new CustomerRegisteredEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new CustomerRegisteredEventBuilder().Build());
         Mock<IInvoiceRepository> repoMock = new Mock<IInvoiceRepository>();
         repoMock
             .Setup(r => r.RegisterCustomerAsync(It.IsAny<Customer>()))
@@ -29,7 +29,7 @@ public class HandleMessageResultTests
     public async Task HandleMessage_That_Fails_Should_Return_False()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new CustomerRegisteredEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new CustomerRegisteredEventBuilder().Build());
         Mock<IInvoiceRepository> repoMock = new Mock<IInvoiceRepository>();
         repoMock
             .Setup(r => r.RegisterCustomerAsync(It.IsAny<Customer>()))

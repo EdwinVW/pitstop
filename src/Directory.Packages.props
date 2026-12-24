@@ -2,7 +2,6 @@
   <ItemGroup>
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="11.0.1" />
     <PackageVersion Include="AspNetCore.HealthChecks.SqlServer" Version="9.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
@@ -25,7 +24,6 @@
     <PackageVersion Include="Dapper" Version="2.1.100" />
     <PackageVersion Include="Polly" Version="8.9.1" />
     <PackageVersion Include="Refit" Version="18.2.1" />
-    <PackageVersion Include="Refit.Newtonsoft.Json" Version="18.2.1" />
     <PackageVersion Include="Refit.HttpClientFactory" Version="18.2.1" />
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="Serilog.AspNetCore" Version="11.0.1" />
@@ -34,6 +32,6 @@
     <PackageVersion Include="Serilog.Settings.Configuration" Version="11.0.1" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageVersion Include="Serilog.Sinks.Seq" Version="9.2.0" />
-    <PackageVersion Include="Pitstop.Infrastructure.Messaging" Version="7.0.0" />
+    <PackageVersion Include="Pitstop.Infrastructure.Messaging" Version="8.0.0" />
   </ItemGroup>
 </Project>

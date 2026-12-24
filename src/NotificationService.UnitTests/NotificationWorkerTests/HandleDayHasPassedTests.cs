@@ -7,7 +7,7 @@ public class HandleDayHasPassedTests
     public async Task HandleMessage_With_DayHasPassed_And_No_Jobs_Today_Should_Not_Send_Any_Notification()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
 
         Mock<IMessageHandler> messageHandlerMock = new Mock<IMessageHandler>();
         Mock<INotificationRepository> repoMock = new Mock<INotificationRepository>();
@@ -32,7 +32,7 @@ public class HandleDayHasPassedTests
     public async Task HandleMessage_With_DayHasPassed_And_One_Job_Should_Send_Notification_And_Remove_Job()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
 
         CustomerBuilder customerBuilder = new CustomerBuilder();
         Customer customer = customerBuilder.Build();
@@ -86,7 +86,7 @@ public class HandleDayHasPassedTests
     public async Task HandleMessage_With_DayHasPassed_And_Multiple_Jobs_For_Same_Customer_Should_Send_One_Notification()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
 
         CustomerBuilder customerBuilder = new CustomerBuilder();
         Customer customer = customerBuilder.Build();
@@ -146,7 +146,7 @@ public class HandleDayHasPassedTests
     public async Task HandleMessage_With_DayHasPassed_And_Jobs_For_Different_Customers_Should_Send_Separate_Notifications()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
 
         Customer customer1 = new CustomerBuilder().Build();
         Customer customer2 = new CustomerBuilder().Build();

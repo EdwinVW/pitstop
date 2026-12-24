@@ -14,7 +14,7 @@ public class InvoicingReliabilityTests
     [TestInitialize]
     public void Initialize()
     {
-        _dayHasPassedJson = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        _dayHasPassedJson = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
         _repoMock = new Mock<IInvoiceRepository>();
         _emailMock = new Mock<IEmailCommunicator>();
         _sut = new InvoiceWorker(new Mock<IMessageHandler>().Object, _repoMock.Object, _emailMock.Object, TimeProvider.System);

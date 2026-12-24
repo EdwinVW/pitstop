@@ -41,6 +41,14 @@ Things to know:
 
 ## Release notes
 
+### Version 8.0.0
+- [**Breaking**] `MessageSerializer` uses `System.Text.Json` instead of Newtonsoft.Json. The library no longer depends on Newtonsoft.Json.
+- [**Breaking**] `MessageSerializer.Deserialize(string)` returns a `System.Text.Json.Nodes.JsonNode` instead of a `JObject`. Use `MessageSerializer.Deserialize<T>(JsonNode)` instead of `JObject.ToObject<T>()`, so the message is deserialized with the serializer's options.
+- Add `MessageSerializer.Deserialize<T>(string)` to deserialize JSON directly to a message.
+- Add `MessageSerializer.GetMessageId(JsonNode)` to read the `MessageId` of a message (e.g. for logging).
+- The JSON format stays the same: public (readonly) fields are included, property names are PascalCase, enums are camelCase text and dates are ISO 8601. Property names are read case-insensitively.
+- **Migration:** consumers on 7.x and producers on 8.0 (or the other way around) can exchange messages, but update all services together to keep one serializer in the solution.
+
 ### Version 7.0.0
 - [**Breaking**] Failed messages are dead-lettered. The message-handler nacks (without requeue) a message when the callback returns `false` or throws, or when the `MessageType` header is missing. Before, such a message was never acknowledged and stayed unacked until the channel closed.
 - [**Breaking**] The handler declares a dead-letter exchange (`<queue>.dlx`) and dead-letter queue (`<queue>.dlq`) and declares the queue with the `x-dead-letter-exchange` argument. **Migration:** RabbitMQ refuses to redeclare an existing queue with different arguments (`PRECONDITION_FAILED`), so delete the existing queues of all consumers once before starting this version (management UI or `rabbitmqadmin delete queue name=<queue>`). Messages still in those queues are lost.

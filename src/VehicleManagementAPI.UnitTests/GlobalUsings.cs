@@ -11,4 +11,4 @@ global using Pitstop.VehicleManagementAPI.Controllers;
 global using Pitstop.VehicleManagementAPI.DataAccess;
 global using Pitstop.VehicleManagementAPI.Events;
 global using Pitstop.VehicleManagementAPI.Model;
-global using Newtonsoft.Json.Linq;
+global using System.Text.Json.Nodes;

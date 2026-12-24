@@ -32,9 +32,28 @@ An API stores an outgoing event in its own database, in the same transaction as 
 Every consumer follows the same rules:
 
 1. Deserialize **inside** the try block, so invalid JSON leads to a dead-lettered message instead of an exception outside the handler.
+   Deserialize with `MessageSerializer` (`Deserialize(json)` for the `JsonNode`, then `Deserialize<T>(node)`), never with `JsonSerializer` and own options (see [JSON serialization](#json-serialization)).
 2. Treat "already exists" as success (idempotency); treat every other error as failure and return `false`.
 3. In a batch (such as `DayHasPassed`), catch errors **per item**, log them and continue. Only return `false` when the batch as a whole failed.
 4. Never keep state such as a `DbContext` across messages; create it per message.
+
+### JSON serialization
+
+All JSON is (de)serialized with **System.Text.Json** (no Newtonsoft.Json), see [ADR-0019](../ADRs/0019-system-text-json.md). Commands and events are classes with `public readonly` fields that are set through their single constructor, so every options instance sets **`IncludeFields = true`**; without it a message is serialized as `{}`.
+
+| Channel | Where the options live | Conventions |
+|---------|------------------------|-------------|
+| RabbitMQ messages and outbox `Data` | `MessageSerializer` (Infrastructure.Messaging) | PascalCase, read case-insensitively; enums as camelCase text; dates ISO 8601 (`DateOnly` as `"2026-12-24"`) |
+| Event store (WorkshopManagementAPI) | `EventStoreSerializer` | Same as the messages, indented |
+| API requests and responses | `AddJsonOptions` and `ConfigureHttpJsonOptions` (ProblemDetails) in each API's `Program.cs` | ASP.NET Core web defaults: camelCase, read case-insensitively; enums numeric, except `MaintenanceJobDTO.Status` (text) |
+| WebApp → APIs | `RestClientRegistration.CreateRefitSettings()` | Web defaults, enums as text or number; `DefaultJsonTypeInfoResolver`, because Refit never builds type metadata by reflection itself |
+
+Things to know:
+
+- System.Text.Json serializes by the **declared** type. Code that serializes a base type (`Event`, `object`) passes the runtime type (`value.GetType()`), otherwise only the base-class fields are written.
+- The tuples in `MaintenanceJobPlanned` and `PlanMaintenanceJob` (`CustomerInfo`, `VehicleInfo`) are serialized as `Item1`, `Item2`, `Item3` (camelCase over HTTP), because tuple element names don't exist at runtime.
+- A constructor parameter must match a field by name (case-insensitive); a parameter without a matching field makes deserialization fail.
+- `CustomerDTO.LoyaltyLevel` is left out when it is `null` (`[JsonIgnore(Condition = WhenWritingNull)]`), so the v1 response has no `loyaltyLevel` property ([ADR-0018](../ADRs/0018-customermanagementapi-v2-as-feature-flag.md)).
 
 ### Domain Events
 
@@ -147,7 +166,7 @@ Connection strings are changed with `SqlConnectionStringBuilder` (for example to
 ## 8.8 HTTP Client Abstraction
 
 - **Library**: [Refit](https://github.com/reactiveui/refit) — generates typed HTTP clients from interface definitions. Used by the WebApp to call backend APIs.
-- Clients are registered in `RestClientRegistration` with `AddRefitGeneratedClient<T>()` (Newtonsoft.Json serializer), a 30 s timeout and the `TransientRetryHandler`.
+- Clients are registered in `RestClientRegistration` with `AddRefitGeneratedClient<T>()` (System.Text.Json serializer from `CreateRefitSettings()`, see [JSON serialization](#json-serialization)), a 30 s timeout and the `TransientRetryHandler`.
 - A 404 becomes `null` through the explicit `NullIfNotFound()` extension; a ProblemDetails message is read with `GetProblemMessageAsync()` (`detail`, otherwise the validation errors, otherwise `title`).
 
 ## 8.9 Error Handling

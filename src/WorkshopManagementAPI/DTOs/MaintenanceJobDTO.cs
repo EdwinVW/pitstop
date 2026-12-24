@@ -13,7 +13,7 @@ public class MaintenanceJobDTO
     public string Notes { get; set; }
 
     // Serialized as text ("Planned", "Completed"), so clients don't depend on the numeric values.
-    [JsonConverter(typeof(StringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<MaintenanceJobStatus>))]
     public MaintenanceJobStatus Status { get; set; }
 
     public static MaintenanceJobDTO CreateFrom(MaintenanceJob job)

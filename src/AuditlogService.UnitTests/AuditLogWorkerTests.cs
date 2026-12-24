@@ -37,6 +37,21 @@ public class AuditLogWorkerTests
     }
 
     [TestMethod]
+    public async Task HandleMessage_Should_Log_The_MessageType_From_The_Header()
+    {
+        // arrange: the header type differs from the type in the content, so the test shows which one is used.
+        var sut = CreateSut();
+        string message = "{ \"MessageId\": \"3f1c\", \"MessageType\": \"SomethingElse\" }";
+
+        // act
+        await sut.HandleMessageAsync("CustomerRegistered", message);
+
+        // assert
+        StringAssert.Contains(File.ReadAllText(Directory.GetFiles(_logPath).Single()),
+            $"MessageType: CustomerRegistered, Content: {message}");
+    }
+
+    [TestMethod]
     public async Task HandleMessage_Should_Use_A_File_Per_Day_And_Timestamp_From_The_TimeProvider()
     {
         // arrange
@@ -48,7 +63,7 @@ public class AuditLogWorkerTests
         // assert
         string logFile = Path.Combine(_logPath, "2026-12-24-auditlog.txt");
         Assert.IsTrue(File.Exists(logFile));
-        StringAssert.StartsWith(File.ReadAllText(logFile), "2026-12-24 06:00:00:000000 - {}");
+        StringAssert.StartsWith(File.ReadAllText(logFile), "2026-12-24 06:00:00:000000 - MessageType: CustomerRegistered, Content: {}");
     }
 
     [TestMethod]
@@ -62,7 +77,7 @@ public class AuditLogWorkerTests
 
         // assert
         Assert.IsTrue(result);
-        StringAssert.Contains(File.ReadAllText(Directory.GetFiles(_logPath).Single()), "not json");
+        StringAssert.Contains(File.ReadAllText(Directory.GetFiles(_logPath).Single()), "MessageType: Unknown, Content: not json");
     }
 
     [TestMethod]

@@ -37,7 +37,7 @@ public class EfOutboxStoreTests
         Assert.HasCount(2, pending);
         Assert.AreEqual("VehicleRegistered", pending[0].MessageType);
         CollectionAssert.AreEqual(new[] { "first", "second" },
-            pending.Select(p => (string)((JObject)p.Message)["LicenseNumber"]).ToArray());
+            pending.Select(p => (string)((JsonNode)p.Message)["LicenseNumber"]).ToArray());
     }
 
     [TestMethod]
@@ -71,7 +71,7 @@ public class EfOutboxStoreTests
         // assert
         IReadOnlyList<PendingOutboxMessage> pending = await sut.GetPendingAsync(10, CancellationToken.None);
         Assert.HasCount(1, pending);
-        Assert.AreEqual("second", (string)((JObject)pending[0].Message)["LicenseNumber"]);
+        Assert.AreEqual("second", (string)((JsonNode)pending[0].Message)["LicenseNumber"]);
     }
 
     private async Task StoreAsync(params string[] ids)

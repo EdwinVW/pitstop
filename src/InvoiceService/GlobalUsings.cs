@@ -9,7 +9,7 @@ global using Microsoft.Extensions.Configuration;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Hosting;
 global using Serilog;
-global using Newtonsoft.Json.Linq;
+global using System.Text.Json.Nodes;
 global using System.Net;
 global using System.Net.Mail;
 global using System.Net.Mime;

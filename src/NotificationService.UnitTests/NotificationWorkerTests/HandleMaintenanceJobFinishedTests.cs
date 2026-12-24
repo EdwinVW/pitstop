@@ -9,7 +9,7 @@ public class HandleMaintenanceJobFinishedTests
         // arrange
         MaintenanceJobFinishedEventBuilder builder = new MaintenanceJobFinishedEventBuilder();
         MaintenanceJobFinished ev = builder.Build();
-        string json = JsonConvert.SerializeObject(ev);
+        string json = MessageSerializer.Serialize(ev);
 
         Mock<IMessageHandler> messageHandlerMock = new Mock<IMessageHandler>();
         Mock<INotificationRepository> repoMock = new Mock<INotificationRepository>();

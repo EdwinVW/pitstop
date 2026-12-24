@@ -7,7 +7,7 @@ public class HandleDayHasPassedTests
     public async Task HandleMessage_With_DayHasPassed_And_No_Uninvoiced_Jobs_Should_Not_Send_Any_Invoice()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
 
         Mock<IMessageHandler> messageHandlerMock = new Mock<IMessageHandler>();
         Mock<IInvoiceRepository> repoMock = new Mock<IInvoiceRepository>();
@@ -35,7 +35,7 @@ public class HandleDayHasPassedTests
     public async Task HandleMessage_With_DayHasPassed_And_One_Uninvoiced_Job_Should_Send_Invoice_And_Register_It()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
 
         CustomerBuilder customerBuilder = new CustomerBuilder();
         Customer customer = customerBuilder.Build();
@@ -93,7 +93,7 @@ public class HandleDayHasPassedTests
     public async Task HandleMessage_With_DayHasPassed_And_Multiple_Jobs_For_Same_Customer_Should_Send_One_Invoice_Covering_All_Jobs()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
 
         CustomerBuilder customerBuilder = new CustomerBuilder();
         Customer customer = customerBuilder.Build();
@@ -159,7 +159,7 @@ public class HandleDayHasPassedTests
     public async Task HandleMessage_With_DayHasPassed_And_Jobs_For_Different_Customers_Should_Send_Separate_Invoices_Per_Customer()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
 
         Customer customer1 = new CustomerBuilder().Build();
         Customer customer2 = new CustomerBuilder().Build();
@@ -227,7 +227,7 @@ public class HandleDayHasPassedTests
     public async Task HandleMessage_With_DayHasPassed_And_Amount_Above_999_99_Should_Register_The_Full_Amount()
     {
         // arrange
-        string json = JsonConvert.SerializeObject(new DayHasPassedEventBuilder().Build());
+        string json = MessageSerializer.Serialize(new DayHasPassedEventBuilder().Build());
 
         Customer customer = new CustomerBuilder().Build();
 

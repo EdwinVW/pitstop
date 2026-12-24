@@ -31,7 +31,7 @@ public class FakeApi : HttpMessageHandler
     public TClient CreateClient<TClient>()
     {
         var httpClient = new HttpClient(this) { BaseAddress = new Uri("http://api/api") };
-        var settings = new RefitSettings { ContentSerializer = new NewtonsoftJsonContentSerializer() };
+        RefitSettings settings = RestClientRegistration.CreateRefitSettings();
         return RestService.ForGenerated<TClient>(httpClient, settings);
     }
 

@@ -17,10 +17,16 @@ builder.Services.UseRabbitMQMessagePublisher(builder.Configuration);
 // Transactional outbox: the controller stores the event with the data; the outbox dispatcher publishes it.
 builder.Services.AddOutbox(sp => new EfOutboxStore(sp.GetRequiredService<VehicleManagementDBContext>()));
 
-// Add framework services (endpoint routing; the commands are deserialized with Newtonsoft.Json).
+// Add framework services (endpoint routing; JSON with System.Text.Json and the ASP.NET Core web defaults:
+// camelCase, read case-insensitively). The commands are classes with public readonly fields that are set
+// through their constructor, so fields must be included.
 builder.Services
     .AddControllers()
-    .AddNewtonsoftJson();
+    .AddJsonOptions(options => options.JsonSerializerOptions.IncludeFields = true);
+
+// The ProblemDetails responses (IProblemDetailsService) are written with the minimal-API JSON options,
+// which are separate from the MVC options above; keep them the same.
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.IncludeFields = true);
 
 // Unhandled errors are returned as ProblemDetails (500) without exception details.
 builder.Services.AddProblemDetails();

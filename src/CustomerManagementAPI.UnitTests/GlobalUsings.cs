@@ -10,6 +10,7 @@ global using Pitstop.CustomerManagementAPI.DataAccess;
 global using Pitstop.Infrastructure.Messaging;
 global using Pitstop.Infrastructure.Messaging.Outbox;
 global using Pitstop.CustomerManagementAPI.Model;
-global using Newtonsoft.Json.Linq;
+global using System.Text.Json.Nodes;
 global using Microsoft.Extensions.Options;
 global using Pitstop.CustomerManagementAPI.DTOs;
+global using System.Text.Json;

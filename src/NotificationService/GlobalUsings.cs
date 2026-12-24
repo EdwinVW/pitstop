@@ -6,7 +6,7 @@ global using Pitstop.NotificationService.Model;
 global using Pitstop.NotificationService.NotificationChannels;
 global using Pitstop.NotificationService.Repositories;
 global using Microsoft.Extensions.Hosting;
-global using Newtonsoft.Json.Linq;
+global using System.Text.Json.Nodes;
 global using Serilog;
 global using System.Text;
 global using Microsoft.Extensions.Configuration;

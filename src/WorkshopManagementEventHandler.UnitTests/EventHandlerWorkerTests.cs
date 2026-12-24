@@ -143,7 +143,7 @@ public class EventHandlerWorkerTests
 
     private Task<bool> HandleAsync(string messageType, object message)
     {
-        return _sut.HandleMessageAsync(messageType, JsonConvert.SerializeObject(message));
+        return _sut.HandleMessageAsync(messageType, MessageSerializer.Serialize(message));
     }
 
     private static MaintenanceJobPlanned CreateMaintenanceJobPlanned(Guid jobId)

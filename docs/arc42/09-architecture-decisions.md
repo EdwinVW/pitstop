@@ -22,6 +22,7 @@ Architecture decisions are recorded as Architecture Decision Records (ADRs) in t
 | [0016](../ADRs/0016-webapp-http-resilience.md) | WebApp HTTP Resilience — Retry Only Safe Requests | Accepted | Retries in a `DelegatingHandler`, GET only, transient errors only, exponential backoff. Ids created before the call. API messages shown to the user. |
 | [0017](../ADRs/0017-front-end-libraries-via-pnpm-and-vite.md) | Front-End Libraries via pnpm and Vite | Accepted | Bootstrap 5 / jQuery 3.7 as pnpm packages bundled by Vite; no CDN; `pnpm audit` in the Docker build. |
 | [0018](../ADRs/0018-customermanagementapi-v2-as-feature-flag.md) | CustomerManagementAPI v2 as a Feature Flag | Accepted | The loyalty level ("v2") is behind the config flag `Features:LoyaltyLevel`; the k8s v2 deployment runs the v1 image with the flag on. No separate 2.0 image, no commented-out code. |
+| [0019](../ADRs/0019-system-text-json.md) | System.Text.Json as the Only JSON Serializer | Accepted | All JSON (messages, event store, APIs, WebApp clients) with System.Text.Json; Newtonsoft.Json removed. Messages keep readonly fields (`IncludeFields`), PascalCase and the tuples (`Item1..3`). |
 
 ---
 [← Back to arc42 index](arc42.md)

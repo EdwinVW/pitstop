@@ -1,4 +1,5 @@
-using Newtonsoft.Json.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Pitstop.WorkshopManagementAPI.DTOs;
 
 namespace Pitstop.WorkshopManagement.UnitTests.ApiTests;
@@ -33,10 +34,10 @@ public class DtoMappingTests
         MaintenanceJobDTO dto = MaintenanceJobDTO.CreateFrom(new MaintenanceJobBuilder().Build());
 
         // act
-        JObject json = JObject.FromObject(dto);
+        JsonNode json = JsonSerializer.SerializeToNode(dto, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
-        // assert: the wire format clients (the WebApp) rely on
-        Assert.AreEqual("Planned", (string)json["Status"]);
+        // assert: the wire format clients (the WebApp) rely on (serialized with the web defaults the API uses)
+        Assert.AreEqual("Planned", (string)json["status"]);
     }
 
     [TestMethod]

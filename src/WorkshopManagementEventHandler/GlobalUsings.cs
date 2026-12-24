@@ -10,4 +10,4 @@ global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Hosting;
 global using Polly;
 global using Serilog;
-global using Newtonsoft.Json.Linq;
+global using System.Text.Json.Nodes;

@@ -11,13 +11,31 @@ public static class RestClientRegistration
     /// </summary>
     public static IServiceCollection AddRestClients(this IServiceCollection services)
     {
-        // The APIs (de)serialize with Newtonsoft.Json, so the clients do too.
-        var settings = new RefitSettings { ContentSerializer = new NewtonsoftJsonContentSerializer() };
+        RefitSettings settings = CreateRefitSettings();
 
         AddRestClient<ICustomerManagementAPI>(services, settings, "CustomerManagementAPI");
         AddRestClient<IVehicleManagementAPI>(services, settings, "VehicleManagementAPI");
         AddRestClient<IWorkshopManagementAPI>(services, settings, "WorkshopManagementAPI");
         return services;
+    }
+
+    /// <summary>
+    /// The Refit settings of the API clients: System.Text.Json with the same conventions as the APIs
+    /// (ASP.NET Core web defaults: camelCase, read case-insensitively).
+    /// </summary>
+    internal static RefitSettings CreateRefitSettings()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            // The commands are classes with public readonly fields; without this they would be sent as {}.
+            IncludeFields = true,
+            // Refit doesn't build type metadata by reflection itself (it is trim/AOT-first). The WebApp isn't
+            // trimmed, so the reflection-based resolver of System.Text.Json is used, like in the APIs.
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver()
+        };
+        // The APIs send some enums as text (e.g. the MaintenanceJob status); numeric values are read too.
+        options.Converters.Add(new JsonStringEnumConverter());
+        return new RefitSettings { ContentSerializer = new SystemTextJsonContentSerializer(options) };
     }
 
     private static void AddRestClient<TClient>(IServiceCollection services, RefitSettings settings, string apiName)
