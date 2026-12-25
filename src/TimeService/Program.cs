@@ -1,17 +1,13 @@
-﻿IHost host = Host
-    .CreateDefaultBuilder(args)
-    .ConfigureServices((hostContext, services) =>
-    {
-        services.UseRabbitMQMessagePublisher(hostContext.Configuration);
+HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
-        services.AddSingleton(TimeProvider.System);
-        services.AddHostedService<TimeWorker>();
-    })
-    .UseSerilog((hostContext, loggerConfiguration) =>
-    {
-        loggerConfiguration.ReadFrom.Configuration(hostContext.Configuration);
-    })
-    .UseConsoleLifetime()
-    .Build();
+builder.Services.UseRabbitMQMessagePublisher(builder.Configuration);
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHostedService<TimeWorker>();
+
+builder.Services.AddSerilog((_, loggerConfiguration) =>
+    loggerConfiguration.ReadFrom.Configuration(builder.Configuration));
+
+IHost host = builder.Build();
 
 await host.RunAsync();

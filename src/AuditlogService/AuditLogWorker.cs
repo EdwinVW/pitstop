@@ -11,15 +11,14 @@ public class AuditLogWorker : IHostedService, IMessageHandlerCallback
         _messageHandler = messageHandler;
         _logPath = config.LogPath;
         _timeProvider = timeProvider;
-
-        if (!Directory.Exists(_logPath))
-        {
-            Directory.CreateDirectory(_logPath);
-        }
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
+        // Before the handler starts: the first message must find the folder. CreateDirectory does nothing
+        // when the folder already exists.
+        Directory.CreateDirectory(_logPath);
+
         return _messageHandler.StartAsync(this, cancellationToken);
     }
 

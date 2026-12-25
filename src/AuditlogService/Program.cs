@@ -1,23 +1,16 @@
-﻿IHost host = Host
-    .CreateDefaultBuilder(args)
-    .ConfigureServices((hostContext, services) =>
-    {
-        services.UseRabbitMQMessageHandler(hostContext.Configuration);
+HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
-        services.AddTransient<AuditlogWorkerConfig>((svc) =>
-        {
-            string configuredPath = hostContext.Configuration.GetSection("Auditlog")["path"];
-            return AuditlogWorkerConfig.CreateFrom(configuredPath);
-        });
+builder.Services.UseRabbitMQMessageHandler(builder.Configuration);
 
-        services.AddSingleton(TimeProvider.System);
-        services.AddHostedService<AuditLogWorker>();
-    })
-    .UseSerilog((hostContext, loggerConfiguration) =>
-    {
-        loggerConfiguration.ReadFrom.Configuration(hostContext.Configuration);
-    })
-    .UseConsoleLifetime()
-    .Build();
+builder.Services.AddSingleton(_ =>
+    AuditlogWorkerConfig.CreateFrom(builder.Configuration.GetSection("Auditlog")["path"]));
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHostedService<AuditLogWorker>();
+
+builder.Services.AddSerilog((_, loggerConfiguration) =>
+    loggerConfiguration.ReadFrom.Configuration(builder.Configuration));
+
+IHost host = builder.Build();
 
 await host.RunAsync();

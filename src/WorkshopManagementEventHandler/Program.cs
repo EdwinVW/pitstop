@@ -1,21 +1,17 @@
-﻿IHost host = Host
-    .CreateDefaultBuilder(args)
-    .ConfigureServices((hostContext, services) =>
-    {
-        services.UseRabbitMQMessageHandler(hostContext.Configuration);
+HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
-        // A factory (singleton) instead of a DbContext: the worker creates a short-lived context per message.
-        var connectionString = hostContext.Configuration.GetConnectionString("WorkshopManagementCN");
-        services.AddDbContextFactory<WorkshopManagementDBContext>(options => options.UseNpgsql(connectionString));
+builder.Services.UseRabbitMQMessageHandler(builder.Configuration);
 
-        services.AddHostedService<EventHandlerWorker>();
-    })
-    .UseSerilog((hostContext, loggerConfiguration) =>
-    {
-        loggerConfiguration.ReadFrom.Configuration(hostContext.Configuration);
-    })
-    .UseConsoleLifetime()
-    .Build();
+// A factory (singleton) instead of a DbContext: the worker creates a short-lived context per message.
+var connectionString = builder.Configuration.GetConnectionString("WorkshopManagementCN");
+builder.Services.AddDbContextFactory<WorkshopManagementDBContext>(options => options.UseNpgsql(connectionString));
+
+builder.Services.AddHostedService<EventHandlerWorker>();
+
+builder.Services.AddSerilog((_, loggerConfiguration) =>
+    loggerConfiguration.ReadFrom.Configuration(builder.Configuration));
+
+IHost host = builder.Build();
 
 // Migrate the database once, before the worker starts handling messages.
 await DBInitializer.InitializeAsync(host.Services.GetRequiredService<IDbContextFactory<WorkshopManagementDBContext>>());
