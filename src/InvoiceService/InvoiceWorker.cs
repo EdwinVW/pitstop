@@ -96,15 +96,18 @@ public class InvoiceWorker : IHostedService, IMessageHandlerCallback
         var jobs = await _repo.GetMaintenanceJobsToBeInvoicedAsync();
         foreach (var jobsPerCustomer in jobs.GroupBy(job => job.CustomerId))
         {
-            // A problem with one customer must not stop the invoicing of the others. The jobs of a
-            // customer that failed keep InvoiceSent = 0, so they're picked up again on the next DayHasPassed.
+            // A problem with one customer must not stop the invoicing of the others. The error is logged and
+            // the message is still acknowledged (not dead-lettered, see ADR-0011): the database state drives
+            // the retry. Jobs that weren't invoiced keep InvoiceSent = 0, and an invoice that was registered
+            // but not mailed keeps Sent = 0; both are picked up again on the next DayHasPassed.
             try
             {
                 await InvoiceCustomerAsync(jobsPerCustomer.Key, jobsPerCustomer);
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Error while invoicing customer {CustomerId}. Continuing with the next customer.",
+                Log.Error(ex, "Error while invoicing customer {CustomerId}. The jobs or the unsent invoice are " +
+                    "retried on the next DayHasPassed. Continuing with the next customer.",
                     jobsPerCustomer.Key);
             }
         }
@@ -146,7 +149,9 @@ public class InvoiceWorker : IHostedService, IMessageHandlerCallback
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Error while resending invoice {InvoiceId}. Continuing with the next invoice.",
+                // Not dead-lettered (see ADR-0011): the invoice keeps Sent = 0, which drives the retry.
+                Log.Error(ex, "Error while resending invoice {InvoiceId}. The invoice stays unsent and is " +
+                    "retried on the next DayHasPassed. Continuing with the next invoice.",
                     invoice.InvoiceId);
             }
         }

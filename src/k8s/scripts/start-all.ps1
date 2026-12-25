@@ -45,7 +45,7 @@ kubectl apply `
     -f ../pitstop-namespace$meshPostfix.yaml `
     -f ../rabbitmq.yaml `
     -f ../logserver.yaml `
-    -f ../sqlserver$meshPostfix.yaml `
+    -f ../postgres$meshPostfix.yaml `
     -f ../mailserver.yaml `
     -f ../invoiceservice.yaml `
     -f ../timeservice.yaml `

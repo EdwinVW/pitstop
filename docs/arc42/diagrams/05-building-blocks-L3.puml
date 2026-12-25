@@ -7,16 +7,16 @@ Container_Boundary(api, "Workshop Management API") {
     Component(controllers, "Controllers", "ASP.NET Core", "HTTP endpoints for planning and finishing jobs")
     Component(cmdhandlers, "Command Handlers", "C#", "PlanMaintenanceJob, FinishMaintenanceJob")
     Component(aggregate, "WorkshopPlanning Aggregate", "DDD Aggregate Root", "Encapsulates business rules, handles commands by producing events")
-    Component(esrepo, "Event Source Repository", "Dapper / SQL Server", "Reads/writes events from WorkshopManagementEventStore")
-    Component(refdata, "Ref Data Repository", "Dapper / SQL Server", "Reads cached Customer and Vehicle data")
+    Component(esrepo, "Event Source Repository", "Dapper / PostgreSQL", "Reads/writes events from WorkshopManagementEventStore")
+    Component(refdata, "Ref Data Repository", "Dapper / PostgreSQL", "Reads cached Customer and Vehicle data")
     Component(eventtypes, "Event Type Registry", "C# (EventTypes)", "Maps stored message types to event classes")
-    Component(outboxstore, "Outbox Store", "Dapper / SQL Server", "Reads unpublished events, marks them as published")
+    Component(outboxstore, "Outbox Store", "Dapper / PostgreSQL", "Reads unpublished events, marks them as published")
     Component(dispatcher, "Outbox Dispatcher", "Infrastructure.Messaging (hosted service)", "Publishes pending events in order, after a signal or every 5 s")
 }
 
 Container_Boundary(infra, "Infrastructure") {
-    ContainerDb(eventstore, "Event Store", "SQL Server", "WorkshopManagementEventStore DB")
-    ContainerDb(readmodel, "Read-Model DB", "SQL Server", "WorkshopManagement DB")
+    ContainerDb(eventstore, "Event Store", "PostgreSQL", "WorkshopManagementEventStore DB")
+    ContainerDb(readmodel, "Read-Model DB", "PostgreSQL", "WorkshopManagement DB")
     ContainerQueue(rabbitmq, "RabbitMQ", "Message Broker", "Fanout exchanges")
 }
 
@@ -28,9 +28,9 @@ Rel(cmdhandlers, dispatcher, "Signal after commit")
 Rel(esrepo, eventtypes, "Resolve event types")
 Rel(dispatcher, outboxstore, "Get pending / mark published")
 
-Rel(esrepo, eventstore, "Reads/Writes (new events: Published = 0)", "TCP/TDS")
-Rel(outboxstore, eventstore, "Reads/Writes", "TCP/TDS")
-Rel(refdata, readmodel, "Reads", "TCP/TDS")
+Rel(esrepo, eventstore, "Reads/Writes (new events: Published = false)", "TCP/PostgreSQL")
+Rel(outboxstore, eventstore, "Reads/Writes", "TCP/PostgreSQL")
+Rel(refdata, readmodel, "Reads", "TCP/PostgreSQL")
 Rel(dispatcher, rabbitmq, "Publishes", "AMQP")
 
 LAYOUT_WITH_LEGEND()

@@ -2,7 +2,7 @@
 actor "Garage Employee" as Employee
 participant WebApp
 participant "Customer Mgmt API" as API
-database "SQL Server" as DB
+database "PostgreSQL" as DB
 participant "Outbox Dispatcher" as D
 queue "RabbitMQ" as MQ
 participant "Workshop Mgmt\nEvent Handler" as EH

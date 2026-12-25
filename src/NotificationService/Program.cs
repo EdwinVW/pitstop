@@ -6,10 +6,10 @@
 
         services.AddSingleton((svc) =>
         {
-            var sqlConnectionString = hostContext.Configuration.GetConnectionString("NotificationServiceCN");
-            return new SqlServerNotificationRepository(sqlConnectionString);
+            var connectionString = hostContext.Configuration.GetConnectionString("NotificationServiceCN");
+            return new PostgresNotificationRepository(connectionString);
         });
-        services.AddSingleton<INotificationRepository>(svc => svc.GetRequiredService<SqlServerNotificationRepository>());
+        services.AddSingleton<INotificationRepository>(svc => svc.GetRequiredService<PostgresNotificationRepository>());
 
         services.AddTransient<IEmailNotifier>((svc) =>
         {
@@ -31,7 +31,7 @@
     .UseConsoleLifetime()
     .Build();
 
-// Create or upgrade the database once, before the worker starts handling messages.
-await host.Services.GetRequiredService<SqlServerNotificationRepository>().InitializeDatabaseAsync();
+// Create the database and tables once, before the worker starts handling messages.
+await host.Services.GetRequiredService<PostgresNotificationRepository>().InitializeDatabaseAsync();
 
 await host.RunAsync();

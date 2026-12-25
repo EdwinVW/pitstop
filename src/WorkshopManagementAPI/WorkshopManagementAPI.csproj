@@ -16,8 +16,8 @@
   <ItemGroup>
     <PackageReference Include="Dapper" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
-    <PackageReference Include="Microsoft.Data.SqlClient" />
-    <PackageReference Include="AspNetCore.HealthChecks.SqlServer" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="AspNetCore.HealthChecks.NpgSql" />
     <PackageReference Include="Pitstop.Infrastructure.Messaging" />
     <PackageReference Include="Serilog.Enrichers.Environment" />
     <PackageReference Include="Swashbuckle.AspNetCore" />

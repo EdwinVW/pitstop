@@ -6,9 +6,8 @@
 
         services.AddTransient<AuditlogWorkerConfig>((svc) =>
         {
-            var auditlogConfigSection = hostContext.Configuration.GetSection("Auditlog");
-            string logPath = auditlogConfigSection["path"];
-            return new AuditlogWorkerConfig { LogPath = logPath };
+            string configuredPath = hostContext.Configuration.GetSection("Auditlog")["path"];
+            return AuditlogWorkerConfig.CreateFrom(configuredPath);
         });
 
         services.AddSingleton(TimeProvider.System);

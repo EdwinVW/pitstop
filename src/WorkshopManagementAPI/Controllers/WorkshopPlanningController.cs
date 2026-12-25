@@ -63,6 +63,11 @@ public class WorkshopPlanningController : ControllerBase
             return ValidationProblemResult();
         }
 
+        if (!AreWallClockTimes(nameof(command.StartTime), command.StartTime, nameof(command.EndTime), command.EndTime))
+        {
+            return ValidationProblemResult();
+        }
+
         WorkshopPlanning planning = await _planMaintenanceJobCommandHandler.HandleCommandAsync(planningDate, command);
 
         // The route value must be the date string: the WorkshopPlanningId object itself isn't a valid route value.
@@ -85,6 +90,11 @@ public class WorkshopPlanningController : ControllerBase
             return ValidationProblemResult();
         }
 
+        if (!AreWallClockTimes(nameof(command.StartTime), command.StartTime, nameof(command.EndTime), command.EndTime))
+        {
+            return ValidationProblemResult();
+        }
+
         WorkshopPlanning planning = await _finishMaintenanceJobCommandHandler.HandleCommandAsync(planningDate, command);
         if (planning == null)
         {
@@ -92,6 +102,27 @@ public class WorkshopPlanningController : ControllerBase
         }
 
         return Ok();
+    }
+
+    /// <summary>
+    /// Job times are workshop wall-clock times: a date and a time without an offset or 'Z' (DateTime Kind
+    /// Unspecified), as the WebApp sends them. A time with an offset or 'Z' is rejected (and a model error added),
+    /// instead of guessing how it relates to the workshop's clock: the events would otherwise carry UTC or
+    /// server-local times, which the consumers store as timestamp without time zone.
+    /// </summary>
+    private bool AreWallClockTimes(string startTimeName, DateTime startTime, string endTimeName, DateTime endTime)
+    {
+        bool valid = true;
+        foreach ((string name, DateTime value) in new[] { (startTimeName, startTime), (endTimeName, endTime) })
+        {
+            if (value.Kind != DateTimeKind.Unspecified)
+            {
+                ModelState.AddModelError(name,
+                    $"{name} must be a local workshop time without an offset or 'Z' (e.g. 2026-12-24T08:00:00).");
+                valid = false;
+            }
+        }
+        return valid;
     }
 
     /// <remarks>

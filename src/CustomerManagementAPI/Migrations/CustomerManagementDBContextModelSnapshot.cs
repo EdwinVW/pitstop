@@ -2,8 +2,8 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Pitstop.CustomerManagementAPI.DataAccess;
 
 #nullable disable
@@ -16,71 +16,85 @@ partial class CustomerManagementDBContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222221947_Outbox";
+    public override string LastMigrationId => "20261224201240_Initial";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasAnnotation("ProductVersion", "11.0.1")
-            .HasAnnotation("Relational:MaxIdentifierLength", 128);
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-        SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("Pitstop.CustomerManagementAPI.Model.Customer", b =>
             {
                 b.Property<string>("CustomerId")
-                    .HasColumnType("nvarchar(450)");
+                    .HasColumnType("text")
+                    .HasColumnName("customerid");
 
                 b.Property<string>("Address")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("address");
 
                 b.Property<string>("City")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("city");
 
                 b.Property<string>("EmailAddress")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("emailaddress");
 
                 b.Property<string>("Name")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("name");
 
                 b.Property<string>("PostalCode")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("postalcode");
 
                 b.Property<string>("TelephoneNumber")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("telephonenumber");
 
-                b.HasKey("CustomerId");
+                b.HasKey("CustomerId")
+                    .HasName("pk_customer");
 
-                b.ToTable("Customer");
+                b.ToTable("customer");
             });
 
         modelBuilder.Entity("Pitstop.CustomerManagementAPI.Model.OutboxMessage", b =>
             {
                 var sequence = b.Property<long>("Sequence")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint");
+                    .HasColumnType("bigint")
+                    .HasColumnName("sequence");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(sequence);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(sequence);
 
                 b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("createdat");
 
                 b.Property<string>("Data")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("data");
 
                 b.Property<Guid>("MessageId")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid")
+                    .HasColumnName("messageid");
 
                 b.Property<string>("MessageType")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("messagetype");
 
-                b.HasKey("Sequence");
+                b.HasKey("Sequence")
+                    .HasName("pk_outboxmessage");
 
-                b.ToTable("OutboxMessage");
+                b.ToTable("outboxmessage");
             });
 #pragma warning restore 612, 618
     }

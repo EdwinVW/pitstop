@@ -29,8 +29,8 @@ Registering a vehicle follows the same flow (`RegisterVehicle` → `VehicleRegis
 4. Events are replayed to reconstruct the aggregate's current state.
 5. The command is executed on the aggregate, which checks the business rules (see [section 5.3](05-building-block-view.md#business-rules)). A violation → 409 ProblemDetails, shown in the form. Submitting the same form twice is rejected by `MaintenanceJobIdMustBeUnique`.
 6. On success the aggregate produces a `MaintenanceJobPlanned` event (and a `WorkshopPlanningCreated` event if this is the first job for that day).
-7. The new events are stored in the event store with `Published = 0`, and the command handler signals the outbox dispatcher. The API returns.
-8. The `OutboxDispatcher` publishes the events to RabbitMQ, in order, and sets `Published = 1`.
+7. The new events are stored in the event store with `Published = false`, and the command handler signals the outbox dispatcher. The API returns.
+8. The `OutboxDispatcher` publishes the events to RabbitMQ, in order, and sets `Published = true`.
 9. The WorkshopManagementEventHandler updates the read-model; NotificationService and InvoiceService store the job.
 
 ## 6.3 Day Passes — Notifications and Invoices
@@ -53,24 +53,24 @@ sequenceDiagram
 
     TS->>MQ: DayHasPassed
     MQ->>IS: DayHasPassed
-    IS->>DB: Get unsent invoices (Sent = 0)
+    IS->>DB: Get unsent invoices (Sent = false)
     loop each unsent invoice
         IS->>Mail: Resend invoice email
-        IS->>DB: Mark invoice as sent (Sent = 1)
+        IS->>DB: Mark invoice as sent (Sent = true)
     end
     IS->>DB: Get finished, uninvoiced jobs
     loop each customer with finished jobs
         IS->>DB: Get customer (missing → log warning, skip)
         Note over IS,DB: One transaction
-        IS->>DB: Insert invoice (Sent = 0)
-        IS->>DB: Mark jobs as invoiced (InvoiceSent = 1)
+        IS->>DB: Insert invoice (Sent = false)
+        IS->>DB: Mark jobs as invoiced (InvoiceSent = true)
         IS->>Mail: Send HTML invoice email (3 retries)
-        IS->>DB: Mark invoice as sent (Sent = 1)
+        IS->>DB: Mark invoice as sent (Sent = true)
     end
     IS-->>MQ: ack
 ```
 
-- If the mail can't be sent, the invoice stays `Sent = 0` and is resent on the next `DayHasPassed`. It is never created twice.
+- If the mail can't be sent, the invoice stays `Sent = false` and is resent on the next `DayHasPassed`. It is never created twice.
 - A failure for one customer is logged and the loop continues; that customer's jobs stay uninvoiced and are picked up the next day.
 - Only a failure of the whole batch (for example the job query) dead-letters the `DayHasPassed` message.
 
@@ -80,13 +80,13 @@ sequenceDiagram
 
 *Diagram source: [diagrams/06-finish-maintenance-job.puml](diagrams/06-finish-maintenance-job.puml)*
 
-The flow is identical to planning a job: load aggregate from event store, replay, execute command, store the new events (`Published = 0`), signal the dispatcher, which publishes `MaintenanceJobFinished`. Downstream services (Notification, Invoice, EventHandler, Auditlog) consume this event.
+The flow is identical to planning a job: load aggregate from event store, replay, execute command, store the new events (`Published = false`), signal the dispatcher, which publishes `MaintenanceJobFinished`. Downstream services (Notification, Invoice, EventHandler, Auditlog) consume this event.
 
 Error responses: an unknown job → 404, an already finished job → 409, a job id in the URL that differs from the body → 400. Actual start and end time are required in the form.
 
 ## 6.5 A Message Can't Be Processed (Dead-Lettering)
 
-Example: SQL Server is unavailable while the WorkshopManagementEventHandler receives a `CustomerRegistered` event.
+Example: PostgreSQL is unavailable while the WorkshopManagementEventHandler receives a `CustomerRegistered` event.
 
 ```mermaid
 sequenceDiagram

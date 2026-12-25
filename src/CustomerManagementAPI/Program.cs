@@ -8,8 +8,8 @@ builder.Host.UseSerilog((context, logContext) =>
 );
 
 // add DBContext
-var sqlConnectionString = builder.Configuration.GetConnectionString("CustomerManagementCN");
-builder.Services.AddDbContext<CustomerManagementDBContext>(options => options.UseSqlServer(sqlConnectionString));
+var connectionString = builder.Configuration.GetConnectionString("CustomerManagementCN");
+builder.Services.AddDbContext<CustomerManagementDBContext>(options => options.UseNpgsql(connectionString));
 
 // feature switches (see FeatureSettings)
 builder.Services.Configure<FeatureSettings>(builder.Configuration.GetSection(FeatureSettings.SECTION_NAME));

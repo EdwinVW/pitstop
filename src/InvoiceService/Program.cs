@@ -6,10 +6,10 @@
 
         services.AddSingleton((svc) =>
         {
-            var sqlConnectionString = hostContext.Configuration.GetConnectionString("InvoiceServiceCN");
-            return new SqlServerInvoiceRepository(sqlConnectionString);
+            var connectionString = hostContext.Configuration.GetConnectionString("InvoiceServiceCN");
+            return new PostgresInvoiceRepository(connectionString);
         });
-        services.AddSingleton<IInvoiceRepository>(svc => svc.GetRequiredService<SqlServerInvoiceRepository>());
+        services.AddSingleton<IInvoiceRepository>(svc => svc.GetRequiredService<PostgresInvoiceRepository>());
 
         services.AddTransient<IEmailCommunicator>((svc) =>
         {
@@ -31,7 +31,7 @@
     .UseConsoleLifetime()
     .Build();
 
-// Create or upgrade the database once, before the worker starts handling messages.
-await host.Services.GetRequiredService<SqlServerInvoiceRepository>().InitializeDatabaseAsync();
+// Create the database and tables once, before the worker starts handling messages.
+await host.Services.GetRequiredService<PostgresInvoiceRepository>().InitializeDatabaseAsync();
 
 await host.RunAsync();

@@ -1,6 +1,6 @@
-# Demo credentials – do not use outside local demo environments; see the README section on credentials.
+# Demo credentials – do not use outside local demo environments; see the Security section in docs/arc42/08-cross-cutting-concepts.md.
 #
-# depends_on: infrastructure the services cannot start without (rabbitmq, sqlserver) is awaited with
+# depends_on: infrastructure the services cannot start without (rabbitmq, postgres) is awaited with
 # condition: service_healthy. mailserver and the APIs (for the webapp) only use service_started:
 # the API HEALTHCHECKs run every 30s, so waiting for 'healthy' would slow down startup considerably.
 services:
@@ -24,28 +24,27 @@ services:
       retries: 10
       start_period: 20s
 
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-CU18-ubuntu-22.04
-    container_name: sqlserver
+  postgres:
+    image: postgres:18.7-trixie
+    container_name: postgres
     volumes:
-      # - ./.containerdata/sqlserver/mssql:/var/opt/mssql
-      - ./.containerdata/sqlserver/data:/var/opt/mssql/data
-      - ./.containerdata/sqlserver/log:/var/opt/mssql/log
-      - ./.containerdata/sqlserver/secrets:/var/opt/mssql/secrets
-      - ./.containerdata/sqlserver/backups:/var/opt/mssql/backups 
+      # Since PostgreSQL 18 the image keeps its data in a version-specific folder below /var/lib/postgresql
+      # (e.g. 18/docker), so a later major-version upgrade can run next to the old data.
+      - ./.containerdata/postgres:/var/lib/postgresql
     ports:
-      - "1434:1433"
+      # 5433 on the host, so a locally installed PostgreSQL (5432) doesn't get in the way.
+      - "5433:5432"
     environment:
-      - ACCEPT_EULA=Y
-      - MSSQL_PID=Developer
-      - MSSQL_SA_PASSWORD=8jkGh47hnDw89H@q8LN2
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=8jkGh47hnDw89H@q8LN2
     healthcheck:
-      # $$ escapes the $ for compose, so the variable is expanded by the shell inside the container.
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q \"SELECT 1\" -b -o /dev/null"]
+      # -h localhost (TCP): during first-time initialization the image runs a temporary server on the Unix socket
+      # only, so the check stays unhealthy until the real server accepts connections.
+      test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 30s
+      start_period: 10s
 
   mailserver:
     image: maildev/maildev:2.2.1
@@ -71,7 +70,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
     ports:
       - "5000"
@@ -84,7 +83,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
     ports:
       - "5100"
@@ -97,7 +96,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
     ports:
       - "5200"
@@ -124,7 +123,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
       mailserver:
         condition: service_started
@@ -138,7 +137,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
       mailserver:
         condition: service_started
@@ -162,7 +161,7 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      sqlserver:
+      postgres:
         condition: service_healthy
     environment:
       - DOTNET_ENVIRONMENT=Production

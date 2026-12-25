@@ -16,4 +16,5 @@ global using System.Net.Mime;
 global using System.Text;
 global using Dapper;
 global using Polly;
-global using Microsoft.Data.SqlClient;global using System.Globalization;
+global using Npgsql;
+global using System.Globalization;

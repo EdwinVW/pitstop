@@ -2,9 +2,9 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Pitstop.VehicleManagementAPI.DataAccess;
 
 #nullable disable
@@ -12,8 +12,8 @@ using Pitstop.VehicleManagementAPI.DataAccess;
 namespace Pitstop.VehicleManagementAPI.Migrations;
 
 [DbContext(typeof(VehicleManagementDBContext))]
-[Migration("20261222221933_Outbox")]
-partial class _20261222221933_Outbox
+[Migration("20261224201219_Initial")]
+partial class _20261224201219_Initial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -21,55 +21,66 @@ partial class _20261222221933_Outbox
 #pragma warning disable 612, 618
         modelBuilder
             .HasAnnotation("ProductVersion", "11.0.1")
-            .HasAnnotation("Relational:MaxIdentifierLength", 128);
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-        SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("Pitstop.VehicleManagementAPI.Model.OutboxMessage", b =>
             {
                 var sequence = b.Property<long>("Sequence")
                     .ValueGeneratedOnAdd()
-                    .HasColumnType("bigint");
+                    .HasColumnType("bigint")
+                    .HasColumnName("sequence");
 
-                SqlServerPropertyBuilderExtensions.UseIdentityColumn(sequence);
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(sequence);
 
                 b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("datetime2");
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("createdat");
 
                 b.Property<string>("Data")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("data");
 
                 b.Property<Guid>("MessageId")
-                    .HasColumnType("uniqueidentifier");
+                    .HasColumnType("uuid")
+                    .HasColumnName("messageid");
 
                 b.Property<string>("MessageType")
                     .IsRequired()
                     .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("messagetype");
 
-                b.HasKey("Sequence");
+                b.HasKey("Sequence")
+                    .HasName("pk_outboxmessage");
 
-                b.ToTable("OutboxMessage");
+                b.ToTable("outboxmessage");
             });
 
         modelBuilder.Entity("Pitstop.VehicleManagementAPI.Model.Vehicle", b =>
             {
                 b.Property<string>("LicenseNumber")
-                    .HasColumnType("nvarchar(450)");
+                    .HasColumnType("text")
+                    .HasColumnName("licensenumber");
 
                 b.Property<string>("Brand")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("brand");
 
                 b.Property<string>("OwnerId")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("ownerid");
 
                 b.Property<string>("Type")
-                    .HasColumnType("nvarchar(max)");
+                    .HasColumnType("text")
+                    .HasColumnName("type");
 
-                b.HasKey("LicenseNumber");
+                b.HasKey("LicenseNumber")
+                    .HasName("pk_vehicle");
 
-                b.ToTable("Vehicle");
+                b.ToTable("vehicle");
             });
 #pragma warning restore 612, 618
     }

@@ -3,7 +3,7 @@ participant "Time Service" as TS
 queue "RabbitMQ" as MQ
 participant "Notification Service" as NS
 participant "Invoice Service" as IS
-database "SQL Server" as DB
+database "PostgreSQL" as DB
 participant "MailDev (SMTP)" as Mail
 
 TS -> TS : Check date every minute
@@ -17,7 +17,7 @@ loop each customer (failure: log and skip)
 end
 
 MQ ->> IS : Deliver DayHasPassed
-IS -> DB : Query unsent invoices (Sent = 0)
+IS -> DB : Query unsent invoices (Sent = false)
 loop each unsent invoice
     IS -> Mail : Resend invoice email
     IS -> DB : Mark invoice as sent
@@ -26,8 +26,8 @@ IS -> DB : Query finished uninvoiced jobs
 DB --> IS : Job list
 loop each customer (failure: log and skip)
     IS -> IS : Generate HTML invoice
-    IS -> DB : Store invoice (Sent = 0) and mark jobs\nas invoiced (one transaction)
+    IS -> DB : Store invoice (Sent = false) and mark jobs\nas invoiced (one transaction)
     IS -> Mail : Send invoice email to PrestoPrint
-    IS -> DB : Mark invoice as sent (Sent = 1)
+    IS -> DB : Mark invoice as sent (Sent = true)
 end
 @enduml

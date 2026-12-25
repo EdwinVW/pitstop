@@ -103,4 +103,52 @@ public class WorkshopPlanningControllerTests
         // assert
         Assert.IsInstanceOfType<NotFoundResult>(result);
     }
+
+    [TestMethod]
+    public async Task PlanMaintenanceJob_With_Utc_Times_Should_Return_400()
+    {
+        // arrange
+        DateTime date = DateTime.Today;
+        DateTime startTime = DateTime.SpecifyKind(date.AddHours(8), DateTimeKind.Utc);
+        var jobBuilder = new MaintenanceJobBuilder().WithStartTime(startTime).WithEndTime(startTime.AddHours(2));
+        PlanMaintenanceJob command = new PlanMaintenanceJobCommandBuilder().WithMaintenanceJobBuilder(jobBuilder).Build();
+
+        // act
+        IActionResult result = await _sut.PlanMaintenanceJobAsync(date, command);
+
+        // assert
+        var badRequest = result as BadRequestObjectResult;
+        Assert.IsNotNull(badRequest);
+        var problem = badRequest.Value as ValidationProblemDetails;
+        Assert.IsTrue(problem.Errors.ContainsKey(nameof(PlanMaintenanceJob.StartTime)));
+        Assert.IsTrue(problem.Errors.ContainsKey(nameof(PlanMaintenanceJob.EndTime)));
+        _planHandlerMock.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task FinishMaintenanceJob_With_Time_With_Offset_Should_Return_400()
+    {
+        // arrange
+        // A time with an offset (e.g. +01:00) is deserialized as Kind Local.
+        DateTime date = DateTime.Today;
+        Guid jobId = Guid.NewGuid();
+        DateTime startTime = DateTime.SpecifyKind(date.AddHours(8), DateTimeKind.Unspecified);
+        DateTime endTime = DateTime.SpecifyKind(date.AddHours(10), DateTimeKind.Local);
+        FinishMaintenanceJob command = new FinishMaintenanceJobCommandBuilder()
+            .WithJobId(jobId)
+            .WithActualStartTime(startTime)
+            .WithActualEndTime(endTime)
+            .Build();
+
+        // act
+        IActionResult result = await _sut.FinishMaintenanceJobAsync(date, jobId, command);
+
+        // assert
+        var badRequest = result as BadRequestObjectResult;
+        Assert.IsNotNull(badRequest);
+        var problem = badRequest.Value as ValidationProblemDetails;
+        Assert.IsFalse(problem.Errors.ContainsKey(nameof(FinishMaintenanceJob.StartTime)));
+        Assert.IsTrue(problem.Errors.ContainsKey(nameof(FinishMaintenanceJob.EndTime)));
+        _finishHandlerMock.VerifyNoOtherCalls();
+    }
 }

@@ -16,7 +16,7 @@ skinparam package {
 
 package "Infrastructure" <<infra>> {
     [RabbitMQ\n:15672 :5672] as RabbitMQ
-    [SQL Server\n:1434] as SQLServer
+    [PostgreSQL\n:5433] as PostgreSQL
     [MailDev\n:25 :4000] as MailDev
     [Seq\n:5341] as Seq
 }

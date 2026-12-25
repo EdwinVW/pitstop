@@ -4,15 +4,15 @@ using Pitstop.Infrastructure.Messaging.Outbox;
 using Pitstop.WorkshopManagementAPI.Repositories.Model;
 
 /// <summary>
-/// Outbox on the event store: an event with <c>Published = 0</c> is stored but not published yet.
-/// <see cref="SqlServerWorkshopPlanningEventSourceRepository"/> stores new events that way, in the same transaction
+/// Outbox on the event store: an event with <c>Published = false</c> is stored but not published yet.
+/// <see cref="PostgresWorkshopPlanningEventSourceRepository"/> stores new events that way, in the same transaction
 /// as the aggregate.
 /// </summary>
-public class SqlServerWorkshopPlanningOutboxStore : IOutboxStore
+public class PostgresWorkshopPlanningOutboxStore : IOutboxStore
 {
     private readonly string _connectionString;
 
-    public SqlServerWorkshopPlanningOutboxStore(string connectionString)
+    public PostgresWorkshopPlanningOutboxStore(string connectionString)
     {
         _connectionString = connectionString;
     }
@@ -20,16 +20,17 @@ public class SqlServerWorkshopPlanningOutboxStore : IOutboxStore
     public async Task<IReadOnlyList<PendingOutboxMessage>> GetPendingAsync(int maxCount,
         CancellationToken cancellationToken)
     {
-        using var conn = new SqlConnection(_connectionString);
+        using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(cancellationToken);
 
         // Timestamp gives the order across aggregates; Version keeps the order within an aggregate when two
-        // events have the same timestamp. The filtered index IX_WorkshopPlanningEvent_Unpublished covers this.
+        // events have the same timestamp. The partial index IX_WorkshopPlanningEvent_Unpublished covers this.
         var events = await conn.QueryAsync<AggregateEvent>(new CommandDefinition(
-            @"select top (@MaxCount) [Id], [Version], [Timestamp], [MessageType], [EventData]
+            @"select Id, Version, Timestamp, MessageType, EventData
               from WorkshopPlanningEvent
-              where [Published] = 0
-              order by [Timestamp], [Id], [Version];",
+              where Published = false
+              order by Timestamp, Id, Version
+              limit @MaxCount;",
             new { MaxCount = maxCount },
             cancellationToken: cancellationToken));
 
@@ -45,10 +46,10 @@ public class SqlServerWorkshopPlanningOutboxStore : IOutboxStore
     {
         (string id, int version) = ParseKey(message.Key);
 
-        using var conn = new SqlConnection(_connectionString);
+        using var conn = new NpgsqlConnection(_connectionString);
         await conn.OpenAsync(cancellationToken);
         await conn.ExecuteAsync(new CommandDefinition(
-            "update WorkshopPlanningEvent set [Published] = 1 where [Id] = @Id and [Version] = @Version;",
+            "update WorkshopPlanningEvent set Published = true where Id = @Id and Version = @Version;",
             new { Id = id, Version = version },
             cancellationToken: cancellationToken));
     }

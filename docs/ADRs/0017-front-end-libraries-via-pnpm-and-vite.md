@@ -15,7 +15,7 @@ The WebApp needs Bootstrap, jQuery and jquery-validation (with the unobtrusive a
 - Older versions are end-of-life or have known XSS vulnerabilities (Bootstrap 3; jQuery before 3.5: CVE-2015-9251, CVE-2019-11358, CVE-2020-11022/11023).
 
 ## Decision
-- All front-end libraries are **pnpm** dependencies with a committed `pnpm-lock.yaml`: Bootstrap 5.3 (+ Popper), jQuery 3.7, jquery-validation and jquery-validation-unobtrusive. A `pnpm-workspace.yaml` override makes the whole dependency tree use one jQuery version.
+- All front-end libraries are **pnpm** dependencies with a committed `pnpm-lock.yaml`: Bootstrap (+ Popper), jQuery, jquery-validation and jquery-validation-unobtrusive. A `pnpm-workspace.yaml` override makes the whole dependency tree use one jQuery version.
 - **Vite** bundles them into two bundles: `main` (Bootstrap + site code, on every page) and `validation` (only on pages with a form).
 - No CDN references; `wwwroot/lib` is removed. All views use Bootstrap 5 markup.
 - The WebApp Dockerfile runs `pnpm install --frozen-lockfile`, `pnpm audit --audit-level high` and `pnpm run build`.

@@ -24,7 +24,7 @@ The communication pattern in this solution is **event notification**: services p
 - **Queue semantics** provide straightforward competing-consumer load balancing and per-consumer message acknowledgement.
 - **Exchange and routing** (fanout/topic) allow a single published event to be delivered to multiple independent queues, one per consuming service — without producers needing to know their consumers.
 
-Kafka's strengths — long-term event log retention and consumer-controlled replay — are not required here. Event replay and historical state reconstruction are handled at the application level via the custom event store in WorkshopManagementAPI (SQL Server). Using Kafka for that purpose would introduce overlap and unnecessary complexity.
+Kafka's strengths — long-term event log retention and consumer-controlled replay — are not required here. Event replay and historical state reconstruction are handled at the application level via the custom event store in WorkshopManagementAPI (PostgreSQL). Using Kafka for that purpose would introduce overlap and unnecessary complexity.
 
 RabbitMQ also has a lower operational footprint and is simpler to run locally in Docker, which aligns with the educational purpose of the solution.
 

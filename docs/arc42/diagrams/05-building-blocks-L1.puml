@@ -23,7 +23,7 @@ package "Web APIs" {
 
 package "Infrastructure" {
     database "RabbitMQ" as RabbitMQ
-    database "SQL Server" as SQLServer
+    database "PostgreSQL" as PostgreSQL
     database "Audit log files\n(volume)" as AuditFiles
 }
 
@@ -54,12 +54,12 @@ RabbitMQ --> Notification
 RabbitMQ --> Invoice
 RabbitMQ --> Auditlog
 
-CustomerAPI --> SQLServer
-VehicleAPI --> SQLServer
-WorkshopAPI --> SQLServer
-WorkshopEH --> SQLServer
-Notification --> SQLServer
-Invoice --> SQLServer
+CustomerAPI --> PostgreSQL
+VehicleAPI --> PostgreSQL
+WorkshopAPI --> PostgreSQL
+WorkshopEH --> PostgreSQL
+Notification --> PostgreSQL
+Invoice --> PostgreSQL
 Auditlog --> AuditFiles
 
 Notification --> MailDev

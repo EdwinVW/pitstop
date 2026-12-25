@@ -66,7 +66,9 @@ public static class TestDataPrimitives
     {
         int startHour = _rnd.Next(8, 15);
         int duration = _rnd.Next(2, 5);
-        return (DateTime.Today.AddHours(startHour), DateTime.Today.AddHours(startHour + duration));
+        // Wall-clock times (Kind Unspecified), as the WebApp sends them; DateTime.Today has Kind Local.
+        DateTime today = DateTime.SpecifyKind(DateTime.Today, DateTimeKind.Unspecified);
+        return (today.AddHours(startHour), today.AddHours(startHour + duration));
     }
 
     /// <summary>

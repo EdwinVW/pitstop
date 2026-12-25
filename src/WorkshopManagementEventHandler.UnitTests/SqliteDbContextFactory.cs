@@ -20,7 +20,7 @@ public sealed class SqliteDbContextFactory : IDbContextFactory<WorkshopManagemen
             .UseSqlite(_connection)
             .Options;
 
-        // The migrations are SQL Server specific, so the schema is created from the model instead.
+        // The migrations are PostgreSQL specific, so the schema is created from the model instead.
         using var dbContext = CreateDbContext();
         dbContext.Database.EnsureCreated();
     }

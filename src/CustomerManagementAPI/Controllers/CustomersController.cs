@@ -3,7 +3,7 @@
 [Route("/api/[controller]")]
 public class CustomersController : ControllerBase
 {
-    // The Invoice and Notification services store these fields in nvarchar(50) columns. A longer value would
+    // The Invoice and Notification services store these fields in varchar(50) columns. A longer value would
     // be accepted here but make the CustomerRegistered event fail (dead-letter) in those services.
     private const int MAX_FIELD_LENGTH = 50;
 

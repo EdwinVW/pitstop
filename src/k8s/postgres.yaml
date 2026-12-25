@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: postgres
+  name: postgres
+  namespace: pitstop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - env:
+        - name: POSTGRES_USER
+          value: postgres
+        # Demo credentials – do not use outside local demo environments; see the Security section in docs/arc42/08-cross-cutting-concepts.md.
+        - name: POSTGRES_PASSWORD
+          value: 8jkGh47hnDw89H@q8LN2
+        image: postgres:18.7-trixie
+        imagePullPolicy: IfNotPresent
+        name: postgres
+        ports:
+        - containerPort: 5432
+        readinessProbe:
+          exec:
+            command: ["pg_isready", "-U", "postgres", "-h", "localhost"]
+          initialDelaySeconds: 5
+          periodSeconds: 10
+      restartPolicy: Always
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: postgres
+  name: postgres
+  namespace: pitstop
+spec:
+  type: NodePort
+  ports:
+  # The 'tcp-' prefix tells Istio to treat the traffic as plain TCP (the PostgreSQL protocol isn't HTTP).
+  - name: "tcp-postgres"
+    port: 5432
+    targetPort: 5432
+    nodePort: 30000
+  selector:
+    app: postgres

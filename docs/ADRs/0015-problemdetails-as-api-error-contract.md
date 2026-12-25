@@ -49,4 +49,4 @@ All APIs return errors as **RFC 9457 ProblemDetails** (`application/problem+json
 
 ## Alternatives Considered
 - **Keep per-action try/catch blocks** and fix the status codes there. Rejected: duplicated and easy to get wrong again.
-- **Map SQL error codes 2627/2601 to 409.** Rejected for the APIs because it ties the controllers to SQL Server and doesn't work with SQLite in the unit tests.
+- **Map the database's unique-violation error code to 409** (PostgreSQL `23505`). Rejected for the APIs because it ties the controllers to one database provider and doesn't work with SQLite in the unit tests.

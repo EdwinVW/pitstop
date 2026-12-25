@@ -5,7 +5,7 @@ public class VehiclesController : ControllerBase
 {
     private const string NUMBER_PATTERN = @"^((\d{1,3}|[a-z]{1,3})-){2}(\d{1,3}|[a-z]{1,3})$";
 
-    // Downstream services store these fields in (n)varchar(50) columns.
+    // Downstream services store these fields in varchar(50) columns.
     private const int MAX_FIELD_LENGTH = 50;
 
     private readonly IOutboxSignal _outboxSignal;

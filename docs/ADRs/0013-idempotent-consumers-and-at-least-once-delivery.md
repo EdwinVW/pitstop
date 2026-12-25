@@ -29,7 +29,7 @@ Pitstop uses **at-least-once delivery** and makes every consumer **idempotent**:
 
 ## Rationale
 - At-least-once with idempotent consumers is the standard, broker-independent answer to redelivery. Exactly-once would need distributed transactions, which RabbitMQ and SMTP don't offer.
-- Detecting duplicates by "does it exist after a failed insert?" works the same on SQL Server and SQLite (used in the unit tests), without depending on provider-specific error codes.
+- Detecting duplicates by "does it exist after a failed insert?" works the same on PostgreSQL and SQLite (used in the unit tests), without depending on provider-specific error codes.
 
 ## Consequences
 

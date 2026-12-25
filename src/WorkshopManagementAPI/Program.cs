@@ -9,20 +9,20 @@ builder.Host.UseSerilog((context, logContext) =>
 
 // add repo
 var eventStoreConnectionString = builder.Configuration.GetConnectionString("EventStoreCN");
-builder.Services.AddSingleton(new SqlServerWorkshopPlanningEventSourceRepository(eventStoreConnectionString, TimeProvider.System));
+builder.Services.AddSingleton(new PostgresWorkshopPlanningEventSourceRepository(eventStoreConnectionString, TimeProvider.System));
 builder.Services.AddSingleton<IEventSourceRepository<WorkshopPlanning>>((sp) =>
-    sp.GetRequiredService<SqlServerWorkshopPlanningEventSourceRepository>());
+    sp.GetRequiredService<PostgresWorkshopPlanningEventSourceRepository>());
 
 var workshopManagementConnectionString = builder.Configuration.GetConnectionString("WorkshopManagementCN");
-builder.Services.AddTransient<IVehicleRepository>((sp) => new SqlServerRefDataRepository(workshopManagementConnectionString));
-builder.Services.AddTransient<ICustomerRepository>((sp) => new SqlServerRefDataRepository(workshopManagementConnectionString));
+builder.Services.AddTransient<IVehicleRepository>((sp) => new PostgresRefDataRepository(workshopManagementConnectionString));
+builder.Services.AddTransient<ICustomerRepository>((sp) => new PostgresRefDataRepository(workshopManagementConnectionString));
 
 // add messagepublisher
 builder.Services.UseRabbitMQMessagePublisher(builder.Configuration);
 
 // Transactional outbox: the command handlers only store events; the outbox dispatcher publishes them.
-// The event store is the outbox (unpublished events have Published = 0).
-builder.Services.AddOutbox(_ => new SqlServerWorkshopPlanningOutboxStore(eventStoreConnectionString));
+// The event store is the outbox (unpublished events have Published = false).
+builder.Services.AddOutbox(_ => new PostgresWorkshopPlanningOutboxStore(eventStoreConnectionString));
 
 // add commandhandlers
 builder.Services.AddCommandHandlers();
@@ -50,13 +50,13 @@ builder.Services.AddSwaggerGen(c =>
 
 // Add health checks
 builder.Services.AddHealthChecks()
-    .AddSqlServer(eventStoreConnectionString, name: "EventStoreHC")
-    .AddSqlServer(workshopManagementConnectionString, name: "WorkshopManagementStoreHC");
+    .AddNpgSql(eventStoreConnectionString, name: "EventStoreHC")
+    .AddNpgSql(workshopManagementConnectionString, name: "WorkshopManagementStoreHC");
 
 var app = builder.Build();
 
-// Create or upgrade the event store once, before requests are handled.
-await app.Services.GetRequiredService<SqlServerWorkshopPlanningEventSourceRepository>().InitializeDatabaseAsync();
+// Create the event store database and tables once, before requests are handled.
+await app.Services.GetRequiredService<PostgresWorkshopPlanningEventSourceRepository>().InitializeDatabaseAsync();
 
 app.UseExceptionHandler();
 app.UseDefaultFiles();

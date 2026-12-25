@@ -97,14 +97,18 @@ public class NotificationWorker : IHostedService, IMessageHandlerCallback
         IEnumerable<MaintenanceJob> jobsToNotify = await _repo.GetMaintenanceJobsForTodayAsync(today);
         foreach (var jobsPerCustomer in jobsToNotify.GroupBy(job => job.CustomerId))
         {
-            // A problem with one customer must not stop the reminders for the others.
+            // A problem with one customer must not stop the reminders for the others. The error is logged and
+            // the message is still acknowledged (not dead-lettered, see ADR-0011). The reminder isn't retried:
+            // the next DayHasPassed only selects the jobs of that day, and a reminder for an appointment that
+            // has already passed is of no use.
             try
             {
                 await NotifyCustomerAsync(jobsPerCustomer.Key, jobsPerCustomer.ToList());
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Error while notifying customer {CustomerId}. Continuing with the next customer.",
+                Log.Error(ex, "Error while notifying customer {CustomerId}. The maintenance reminder is not sent " +
+                    "and not retried. Continuing with the next customer.",
                     jobsPerCustomer.Key);
             }
         }

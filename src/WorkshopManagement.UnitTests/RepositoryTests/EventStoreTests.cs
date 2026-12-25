@@ -1,8 +1,8 @@
 namespace Pitstop.WorkshopManagement.UnitTests.RepositoryTests;
 
 /// <summary>
-/// The event type registry and the event store serialization. The SQL Server part of the event store needs a
-/// SQL Server and isn't covered here.
+/// The event type registry and the event store serialization. The database part of the event store (SQL, concurrency
+/// handling, outbox query) needs a PostgreSQL server and is not covered by unit tests.
 /// </summary>
 [TestClass]
 public class EventStoreTests
@@ -62,8 +62,8 @@ public class EventStoreTests
     public void Outbox_Key_Should_Round_Trip()
     {
         // act
-        string key = SqlServerWorkshopPlanningOutboxStore.CreateKey("2026-12-22", 12);
-        (string aggregateId, int version) = SqlServerWorkshopPlanningOutboxStore.ParseKey(key);
+        string key = PostgresWorkshopPlanningOutboxStore.CreateKey("2026-12-22", 12);
+        (string aggregateId, int version) = PostgresWorkshopPlanningOutboxStore.ParseKey(key);
 
         // assert
         Assert.AreEqual("2026-12-22/12", key);

@@ -9,7 +9,7 @@ All inter-service communication is asynchronous and event-driven via RabbitMQ:
 - **Exchange type**: Fanout — every subscribed queue receives every message.
 - **Settlement**: Manual acknowledgement. `true` → ack. `false`, an exception or a missing `MessageType` header → nack without requeue, so the message moves to the dead-letter queue `<queue>.dlq`. See [ADR-0011](../ADRs/0011-dead-letter-failed-messages.md) and [section 6.5](06-runtime-view.md#65-a-message-cant-be-processed-dead-lettering).
 - **Flow control**: `BasicQos` with `PrefetchCount` (default 10). A consumer still processes one message at a time, so the order within a queue is kept.
-- **Connection retry**: Connecting to RabbitMQ is retried 9 times with a constant 5 s delay (Polly v8), for both publisher and handler. After a successful connect, RabbitMQ.Client's automatic recovery handles connection loss.
+- **Connection retry**: Connecting to RabbitMQ is retried 9 times with a constant 5 s delay (Polly `ResiliencePipeline`), for both publisher and handler. After a successful connect, RabbitMQ.Client's automatic recovery handles connection loss.
 - **Delivery guarantee**: At-least-once, end to end. The outbox publishes every stored event at least once ([ADR-0014](../ADRs/0014-transactional-outbox.md)), and consumers are idempotent ([ADR-0013](../ADRs/0013-idempotent-consumers-and-at-least-once-delivery.md)).
 - **Abstraction**: The `Infrastructure.Messaging` library decouples services from the concrete broker ([ADR-0009](../ADRs/0009-infrastructure-messaging-abstraction.md)) and is consumed as a versioned NuGet package ([ADR-0012](../ADRs/0012-messaging-library-as-versioned-nuget-package.md)).
 
@@ -19,8 +19,8 @@ An API stores an outgoing event in its own database, in the same transaction as 
 
 | API | Outbox | After publishing |
 |-----|--------|------------------|
-| CustomerManagementAPI, VehicleManagementAPI | `OutboxMessage` table (EF Core): `Sequence` (identity, publish order), `MessageId`, `MessageType`, `Data` (the JSON as published, `nvarchar(max)`), `CreatedAt`. Added in the same `SaveChangesAsync` as the entity. | Row is deleted (`EfOutboxStore`), so the table only holds pending messages. |
-| WorkshopManagementAPI | The event store: `WorkshopPlanningEvent.Published` (`bit`), written as `0` with the events. A filtered index on `Published = 0` keeps the lookup cheap. | `Published = 1` (`SqlServerWorkshopPlanningOutboxStore`). |
+| CustomerManagementAPI, VehicleManagementAPI | `OutboxMessage` table (EF Core): `Sequence` (identity, publish order), `MessageId`, `MessageType`, `Data` (the JSON as published, `text`), `CreatedAt`. Added in the same `SaveChangesAsync` as the entity. | Row is deleted (`EfOutboxStore`), so the table only holds pending messages. |
+| WorkshopManagementAPI | The event store: `WorkshopPlanningEvent.Published` (`boolean`), written as `false` with the events. A partial index on `Published = false` keeps the lookup cheap. | `Published = true` (`PostgresWorkshopPlanningOutboxStore`). |
 
 - After the commit, the request calls `IOutboxSignal.Notify()`, which wakes up the `OutboxDispatcher` in-process. Normally an event is published within milliseconds.
 - The dispatcher also polls every 5 seconds. That picks up messages whose signal was missed (a restart right after the commit, a broker outage).
@@ -72,7 +72,7 @@ License numbers in `VehicleRegistered` and `MaintenanceJobPlanned` are always up
 
 ### Database-per-service
 
-Each service has its own logical database on the shared SQL Server instance:
+Each service has its own database on the shared PostgreSQL server ([ADR-0007](../ADRs/0007-postgresql-as-single-database-platform.md)):
 
 | Service | Database | ORM / Data Access |
 |---------|----------|-------------------|
@@ -87,24 +87,65 @@ Each service has its own logical database on the shared SQL Server instance:
 
 ### Database Initialization at Startup
 
-Every service creates or migrates its database **once, asynchronously, before** it handles requests or messages (in `Program.cs`, with a Polly v8 retry pipeline). Never in a constructor or per request. If the database stays unreachable after the retries, the service fails to start, which is visible in the logs.
+Every service creates or migrates its database **once, asynchronously, before** it handles requests or messages (in `Program.cs`, with a Polly `ResiliencePipeline`). Never in a constructor or per request. If the database stays unreachable after the retries, the service fails to start, which is visible in the logs.
 
-The Dapper-based databases (event store, Invoicing, Notification) are created with idempotent DDL. An existing database is brought up to the current schema with idempotent `ALTER` statements that check the current column type first (for example `nvarchar(max)` for free text, the invoice `Sent` column, the event store `Published` column).
+The EF Core databases are created and updated with migrations (one `Initial` migration per DbContext). The Dapper-based databases (event store, Invoicing, Notification) are created with idempotent DDL: the repository checks `pg_database` on the `postgres` maintenance database and runs `CREATE DATABASE` when needed (a concurrent create by another instance is ignored), then runs `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS`. There is no upgrade code for older schemas: a schema change in a Dapper database needs its own idempotent DDL.
 
 ### Event Store
 
-- Each event is stored with its aggregate id, version, timestamp (UTC), message type and JSON data (`nvarchar(max)`), plus the `Published` flag of the outbox.
+- Each event is stored with its aggregate id, version, timestamp (UTC, `timestamptz`), message type and JSON data (`text`), plus the `Published` flag of the outbox.
+- A unique violation on the primary key (`Id`, `Version`; PostgreSQL error `23505`) means another request stored the same version first and is turned into a `ConcurrencyException` (409).
 - When an aggregate is replayed, the message type is resolved to its event class through the explicit `EventTypes` registry, not by type name. An unknown message type gives an exception that names it. Renaming or moving an event class therefore doesn't break stored events, and mapping an old message type to a new class (upcasting) is one entry in the registry.
+
+### Naming
+
+PostgreSQL folds unquoted names to lowercase; EF Core quotes the names in its SQL, Dapper SQL doesn't. All tables, columns, keys and indexes therefore have **lowercase names without separators** (`customer`, `licensenumber`):
+
+- EF Core: `UseLowercaseNames` at the end of `OnModelCreating` in each DbContext. Every service has its own copy, because each service owns its persistence.
+- Dapper: the SQL stays unquoted and PascalCase (`select * from Customer where CustomerId = @CustomerId`), which PostgreSQL folds to the same names. Dapper maps the columns to properties case-insensitively.
+- Never quote a name in hand-written SQL (`"Customer"` is a different, non-existing table).
 
 ### Data Types
 
-- Free text (names, addresses, descriptions, email addresses, event data, invoice specification) uses `nvarchar`, so non-Latin characters and emoji are stored correctly.
-- Ids and license numbers use `varchar`.
-- Money uses `decimal(18,2)`.
+- Text uses `varchar(n)` when there is a maximum length and `text` otherwise (EF Core: `text` unless `HasMaxLength` is set). PostgreSQL text is always Unicode, so non-Latin characters and emoji are stored correctly.
+- Flags use `boolean` (literals `true`/`false`; PostgreSQL doesn't cast an integer to a boolean).
+- Money uses `numeric(18,2)`.
+- Identity columns (`OutboxMessage.Sequence`) are `bigint generated by default as identity`.
+
+### Date and Time
+
+Npgsql is strict about `DateTimeKind`: it writes a `DateTime` with `Kind=Utc` as `timestamptz` and any other kind as `timestamp`, and reads a `timestamp` back with `Kind=Unspecified`. Every date/time column states which of the two it holds:
+
+| Kind of value | Column type | Columns |
+|---------------|-------------|---------|
+| Workshop wall-clock time | `timestamp` (without time zone) | Job start/end times (WorkshopManagement, Invoicing, Notification), invoice date |
+| UTC instant | `timestamptz` (with time zone) | Event store `Timestamp`, `OutboxMessage.CreatedAt` |
+
+- EF Core: a convention in `ConfigureConventions` maps every `DateTime` to `timestamp`; UTC columns get `HasColumnType("timestamp with time zone")`. Writing a `Kind=Utc` value to a `timestamp` column throws.
+- Dapper: wall-clock values go through `AsWallClockTime` (`DateTime.SpecifyKind(value, Unspecified)`) before they are written. Without it, a `Kind=Utc` value would be sent as `timestamptz` and silently shifted by the session time zone.
+- WorkshopManagementAPI rejects (400) a job time with a UTC or local kind, for example `08:00Z` from Swagger, so events always carry wall-clock times. The WebApp sends times without an offset.
+- No `Npgsql.EnableLegacyTimestampBehavior` switch.
+
+### SQL Conventions (Dapper)
+
+- Idempotent inserts (redelivered events) use `insert ... on conflict (<key>) do nothing`; this is also race-free.
+- `limit @n` instead of `top (@n)`; `insert into`, never `insert` without `into`.
+- PostgreSQL aborts a transaction after an error: never catch a database error and continue in the same transaction.
+- String comparison is case-sensitive. All lookups are on generated ids or values that flow unchanged through events; license numbers are upper-cased by the VehicleManagementAPI.
+- There are no cross-database queries; tooling such as the UITest `DatabaseCleaner` opens one connection per database.
 
 ### Connection strings
 
-Connection strings are changed with `SqlConnectionStringBuilder` (for example to connect to `master` when creating a database), never with string replacement.
+Format: `Host=postgres;Port=5432;Database=<database>;Username=postgres;Password=<demo password>` (Development settings: `Host=localhost;Port=5433`). Connection strings are changed with `NpgsqlConnectionStringBuilder` (for example to connect to the `postgres` maintenance database when creating a database), never with string replacement.
+
+### Inspecting the databases
+
+The PostgreSQL server is reachable from the host on `localhost:5433` (Docker Compose; 5433, so a locally installed PostgreSQL on 5432 doesn't get in the way) or `localhost:30000` (Kubernetes NodePort). To look at the data:
+
+- `docker exec -it postgres psql -U postgres -d <database>` (`\l` lists the databases, `\dt` the tables), or
+- a PostgreSQL client such as the PostgreSQL extension for VS Code, with user `postgres` and the password from `src/docker-compose.yml`.
+
+Because names are lowercase (see [Naming](#naming)), unquoted SQL such as `select * from Customer` works.
 
 ## 8.3 Logging and Observability
 
@@ -119,18 +160,18 @@ Connection strings are changed with `SqlConnectionStringBuilder` (for example to
 ## 8.4 Health Monitoring
 
 - The APIs and the WebApp expose a health-check endpoint at `/hc`, using the health checks built into ASP.NET Core (`AddHealthChecks()` + `UseHealthChecks("/hc")`).
-- Database checks: CustomerManagementAPI and VehicleManagementAPI use `AddDbContextCheck<T>()`; WorkshopManagementAPI checks both its databases with `AddSqlServer(...)`.
+- Database checks: CustomerManagementAPI and VehicleManagementAPI use `AddDbContextCheck<T>()`; WorkshopManagementAPI checks both its databases with `AddNpgSql(...)` (`AspNetCore.HealthChecks.NpgSql`).
 - The background services (workers) have no health endpoint.
 - Docker `HEALTHCHECK` statements call the `/hc` endpoint every 30 seconds:
   ```
   HEALTHCHECK --interval=30s --timeout=3s --retries=1 CMD curl --silent --fail http://localhost:5100/hc || exit 1
   ```
   `curl` is installed in the ASP.NET base image (`dotnet-aspnet-base-dockerfile`); see [section 7.3](07-deployment-view.md#73-docker-image-build).
-- In Docker Compose, RabbitMQ and SQL Server have a `healthcheck`; the services start once both are healthy ([section 7.1](07-deployment-view.md#startup-order)).
+- In Docker Compose, RabbitMQ and PostgreSQL have a `healthcheck`; the services start once both are healthy ([section 7.1](07-deployment-view.md#startup-order)).
 
 ## 8.5 Resilience
 
-- **Library**: [Polly](https://github.com/App-vNext/Polly) v8 (`ResiliencePipeline` + `ExecuteAsync`) everywhere. Async work is always wrapped in an async pipeline; a synchronous policy around an async call would not see its exceptions.
+- **Library**: [Polly](https://github.com/App-vNext/Polly) (`ResiliencePipeline` + `ExecuteAsync`) everywhere. Async work is always wrapped in an async pipeline; a synchronous policy around an async call would not see its exceptions.
 - **Where applied**:
 
   | Where | Policy |
@@ -185,7 +226,7 @@ Connection strings are changed with `SqlConnectionStringBuilder` (for example to
 
 ## 8.10 Front-End
 
-- Bootstrap 5, jQuery 3.7, jquery-validation and jquery-validation-unobtrusive as pnpm packages, with `pnpm-lock.yaml` committed.
+- Bootstrap, jQuery, jquery-validation and jquery-validation-unobtrusive as pnpm packages, with `pnpm-lock.yaml` committed.
 - Vite builds two bundles into `wwwroot/dist`: `main` (Bootstrap + site code, every page) and `validation` (only on pages with a form). The scripts are ES modules.
 - No CDN; the WebApp serves all assets itself.
 - `pnpm audit` runs in the Docker build.
@@ -213,11 +254,12 @@ Connection strings are changed with `SqlConnectionStringBuilder` (for example to
 ## 8.12 Testing
 
 - Every service has a unit-test project (see [section 5.4](05-building-block-view.md#54-test-projects)). Framework: MSTest, with Moq for mocks.
-- **Database tests** use EF Core with in-memory **SQLite** (`Microsoft.EntityFrameworkCore.Sqlite`, test projects only). Logic that depends on SQL Server specifics (DDL, upgrade statements, transactions, SQL error codes) is not covered and must be verified against a real database with Docker Compose.
+- **Database unit tests** use EF Core with in-memory **SQLite** (`Microsoft.EntityFrameworkCore.Sqlite`, test projects only), plus model tests per DbContext (lowercase names, `DateTime` column types).
+- **No database integration tests**: nothing runs against a real PostgreSQL. The hand-written Dapper SQL (event store incl. the concurrency paths and the outbox, ref data, invoicing, notification) and the EF Core migrations are only exercised by the UI tests and manual verification against Docker Compose (see TD4 in [chapter 11](11-risks-and-technical-debt.md#112-technical-debt)).
 - **Time** is tested with one hand-written `FakeTimeProvider`, shared through the `TestUtils` project.
 - **HTTP** in the WebApp is tested with the real Refit clients over a fake `HttpMessageHandler` (`FakeApi`), which also checks route definitions and ProblemDetails parsing.
 - **Messaging** is tested against a mocked `IChannel`; the `OutboxDispatcher` against a fake store and a mocked publisher. The behavior against a real broker (dead-lettering, topology recovery, publishing after an outage) needs Docker Compose.
-- **UI tests** (`src/UITest`, Playwright) run against the complete system. They don't use fixed delays: `RegisterMaintenanceJobPage` reloads until the newly registered vehicle shows up in the dropdown, which is fed by the eventually consistent read model (every 500 ms, at most 30 s: `TestConstants.PollInterval` / `EventProcessingTimeout`). `DatabaseCleaner` (and `src/scripts/ClearDatabases.sql`) also clear the `OutboxMessage` tables.
+- **UI tests** (`src/UITest`, Playwright) run against the complete system. They don't use fixed delays: `RegisterMaintenanceJobPage` reloads until the newly registered vehicle shows up in the dropdown, which is fed by the eventually consistent read model (every 500 ms, at most 30 s: `TestConstants.PollInterval` / `EventProcessingTimeout`). `DatabaseCleaner` also clears the `OutboxMessage` tables.
 - The NuGet vulnerability scan (`dotnet list package --vulnerable --include-transitive`), the deprecation check (`dotnet list package --deprecated`) and `pnpm audit` are part of verifying a change. The build has no warnings.
 
 ## 8.13 Security
@@ -225,7 +267,7 @@ Connection strings are changed with `SqlConnectionStringBuilder` (for example to
 This is a demo application and does **not** implement:
 - Authentication or authorization
 - HTTPS/TLS between services
-- Secret management: credentials are demo values in plain-text configuration files and all services connect to SQL Server as `sa`. Every file with a credential (the `appsettings` files with a password, `docker-compose.yml`, `rabbitmq.conf`, the SQL Server and RabbitMQ k8s manifests, `UITest/TestConstants.cs`) carries a warning comment, and the root README has a "Credentials (demo only)" section.
+- Secret management: credentials are demo values in plain-text configuration files and all services connect to PostgreSQL as the superuser `postgres` (see [Demo credentials](#demo-credentials)).
 
 What **is** in place:
 - CSRF protection: the WebApp validates the antiforgery token on every POST.
@@ -234,6 +276,22 @@ What **is** in place:
 - Front-end and NuGet dependencies are scanned for known vulnerabilities.
 
 In a production environment, authentication, TLS and secret management would be essential additions.
+
+### Demo credentials
+
+To keep the sample easy to run, all credentials are committed in plain text. **Do not reuse them outside a local demo environment.** Every file with a credential carries a warning comment. They live in:
+
+- `src/*/appsettings.Development.json` and `src/*/appsettings.Production.json` — the RabbitMQ user, the PostgreSQL connection strings and the SMTP user
+- `src/docker-compose.yml` — the PostgreSQL `postgres` password
+- `src/rabbitmq/rabbitmq.conf` — the RabbitMQ default user
+- `src/k8s/postgres*.yaml` and `src/k8s/rabbitmq.yaml` — the same PostgreSQL and RabbitMQ credentials for Kubernetes
+- `src/UITest/TestConstants.cs` — the PostgreSQL credentials the UI tests use to clean the databases
+
+A real deployment would instead:
+
+- keep secrets out of source control: pass them as environment variables (for example from a `.env` file that is not committed) and use Kubernetes Secrets (or a vault) instead of plain values in the manifests
+- give every service its own PostgreSQL role with access to its own database only, instead of sharing the superuser `postgres`
+- use `dotnet user-secrets` for local development
 
 ## 8.14 Code Conventions
 

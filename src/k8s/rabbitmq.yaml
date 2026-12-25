@@ -4,7 +4,7 @@ metadata:
   name: rqconfigmap
   namespace: pitstop
 data:
-  # Demo credentials – do not use outside local demo environments; see the README section on credentials.
+  # Demo credentials – do not use outside local demo environments; see the Security section in docs/arc42/08-cross-cutting-concepts.md.
   rabbitmq.conf: |
     default_user = rabbitmquser
     default_pass = DEBmbwkSrzy9D1T9cJfa

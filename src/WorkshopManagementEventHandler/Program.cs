@@ -5,8 +5,8 @@
         services.UseRabbitMQMessageHandler(hostContext.Configuration);
 
         // A factory (singleton) instead of a DbContext: the worker creates a short-lived context per message.
-        var sqlConnectionString = hostContext.Configuration.GetConnectionString("WorkshopManagementCN");
-        services.AddDbContextFactory<WorkshopManagementDBContext>(options => options.UseSqlServer(sqlConnectionString));
+        var connectionString = hostContext.Configuration.GetConnectionString("WorkshopManagementCN");
+        services.AddDbContextFactory<WorkshopManagementDBContext>(options => options.UseNpgsql(connectionString));
 
         services.AddHostedService<EventHandlerWorker>();
     })

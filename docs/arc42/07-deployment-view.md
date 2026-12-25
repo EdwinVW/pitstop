@@ -10,23 +10,26 @@ The primary deployment model is Docker Compose. All services and infrastructure 
 
 ### Container Images
 
-| Container | Image | Ports (host:container) |
-|-----------|-------|----------------------|
-| rabbitmq | `rabbitmq:4.2-management-alpine` | 15672:15672 (management UI), 5672:5672 (AMQP) |
-| sqlserver | `mcr.microsoft.com/mssql/server:2022-CU18-ubuntu-22.04` | 1434:1433 |
-| mailserver | `maildev/maildev:2.2.1` | 25:1025 (SMTP), 4000:1080 (web UI) |
-| logserver | `datalust/seq:2025.2` | 5341:80 |
-| vehiclemanagementapi | `pitstop/vehiclemanagementapi:1.0` | 5000 (dynamic) |
-| customermanagementapi | `pitstop/customermanagementapi:1.0` | 5100 (dynamic) |
-| workshopmanagementapi | `pitstop/workshopmanagementapi:1.0` | 5200 (dynamic) |
-| auditlogservice | `pitstop/auditlogservice:1.0` | — |
-| invoiceservice | `pitstop/invoiceservice:1.0` | — |
-| notificationservice | `pitstop/notificationservice:1.0` | — |
-| timeservice | `pitstop/timeservice:1.0` | — |
-| workshopmanagementeventhandler | `pitstop/workshopmanagementeventhandler:1.0` | — |
-| webapp | `pitstop/webapp:1.0` | 7005:7005 |
+The images and their tags are defined in `src/docker-compose.yml`.
+
+| Container | Ports (host:container) |
+|-----------|----------------------|
+| rabbitmq | 15672:15672 (management UI), 5672:5672 (AMQP) |
+| postgres | 5433:5432 |
+| mailserver | 25:1025 (SMTP), 4000:1080 (web UI) |
+| logserver | 5341:80 |
+| vehiclemanagementapi | 5000 (dynamic) |
+| customermanagementapi | 5100 (dynamic) |
+| workshopmanagementapi | 5200 (dynamic) |
+| auditlogservice | — |
+| invoiceservice | — |
+| notificationservice | — |
+| timeservice | — |
+| workshopmanagementeventhandler | — |
+| webapp | 7005:7005 |
 
 - All third-party images are pinned to a specific version. RabbitMQ 4.x can't start on data written by 3.x, so wipe `.containerdata/rabbitmq` once after switching versions (Pitstop doesn't migrate broker data; the queues and exchanges are declared again at startup).
+- PostgreSQL listens on host port 5433, so a locally installed PostgreSQL (5432) doesn't get in the way. All images are multi-architecture, so the setup runs natively on arm64 (Apple Silicon) and x64 ([ADR-0007](../ADRs/0007-postgresql-as-single-database-platform.md)).
 - MailDev 2.x runs as non-root and listens on 1025 (SMTP) and 1080 (web UI). Inside the Compose network the services therefore use `mailserver:1025` (Production settings); from the host it is still `localhost:25` (Development settings) and `http://localhost:4000`.
 
 ### Data Volumes
@@ -35,9 +38,10 @@ Stateful containers mount folders under `.containerdata/` so their data survives
 
 | Container | Host folder | Content |
 |-----------|-------------|---------|
-| rabbitmq | `.containerdata/rabbitmq` | Exchanges, queues (including the dead-letter queues) and their messages |
-| sqlserver | `.containerdata/sqlserver/{data,log,secrets,backups}` | All databases |
-| auditlogservice | `.containerdata/auditlog` | Daily audit log files |
+| rabbitmq | Exchanges, queues (including the dead-letter queues) and their messages |
+| postgres | All databases. The image keeps its data in a sub folder per major version (`<major>/docker`), so a later major-version upgrade can run next to the old data. |
+| auditlogservice | Daily audit log files |
+
 
 ### RabbitMQ Topology
 
@@ -47,7 +51,7 @@ Each consuming service has a durable queue bound to the fanout exchange, plus a 
 
 ### Startup Order
 
-RabbitMQ and SQL Server have a Compose `healthcheck` (`rabbitmq-diagnostics -q ping`, and `sqlcmd` running `SELECT 1`). The services wait for them with `depends_on: condition: service_healthy`. The mailserver (InvoiceService, NotificationService) and the APIs (WebApp) are only awaited with `condition: service_started`: the mailserver has no health check, and the API `HEALTHCHECK` runs every 30 s, so waiting for `healthy` would slow down startup considerably. The WebApp shows its offline page while an API is not ready yet.
+RabbitMQ and PostgreSQL have a Compose `healthcheck` (`rabbitmq-diagnostics -q ping`, and `pg_isready -h localhost`; over TCP, because during the first-time initialization the image runs a temporary server on the Unix socket only). The services wait for them with `depends_on: condition: service_healthy`. The mailserver (InvoiceService, NotificationService) and the APIs (WebApp) are only awaited with `condition: service_started`: the mailserver has no health check, and the API `HEALTHCHECK` runs every 30 s, so waiting for `healthy` would slow down startup considerably. The WebApp shows its offline page while an API is not ready yet.
 
 The services still wait for their dependencies themselves, for a restart of a dependency later on and for Kubernetes (which has no `depends_on`):
 
@@ -61,7 +65,7 @@ Kubernetes manifests are provided in the `src/k8s/` folder. The deployment inclu
 - **Deployments** for each service
 - **Services** (ClusterIP) for internal networking
 - **NodePort** services for external access (WebApp, RabbitMQ management, Seq, MailDev)
-- SQL Server port changes to `30000` when running on Kubernetes
+- PostgreSQL (`postgres.yaml`, `postgres-istio.yaml`, `postgres-linkerd.yaml`): reachable from the host on NodePort `30000`, readiness probe `pg_isready`. The Istio variant names the Service port `tcp-postgres`, so Istio treats the traffic as plain TCP.
 - MailDev: Service port 1025 → 1025 (SMTP) and 4000 → 1080 (web UI, nodePort `30002`). Images are pinned to the same versions as in Docker Compose.
 - Persistent volumes: only the AuditlogService has one, the 1Gi `ReadWriteOnce` PersistentVolumeClaim `auditlog-pvc`, mounted at `/var/log/pitstop/auditlog`. Its Deployment uses `strategy: Recreate`, because the volume can be attached to one pod at a time. The databases and the RabbitMQ queues have no volume and are lost when their pods are recreated (TD14 in [chapter 11](11-risks-and-technical-debt.md#112-technical-debt)).
 - CustomerManagementAPI "v2" (`customermanagementapi-v2*.yaml`) runs the same `pitstop/customermanagementapi:1.0` image as v1, with `Features__LoyaltyLevel=true`. The `version: "2.0"` labels are what the mesh routing (canary, mirroring) selects on ([ADR-0018](../ADRs/0018-customermanagementapi-v2-as-feature-flag.md)).

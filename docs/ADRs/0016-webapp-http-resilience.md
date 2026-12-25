@@ -14,7 +14,7 @@ The WebApp calls the three APIs with Refit clients. Retrying a failed call hides
 - Retrying a non-transient error (400, 404, a bug in the WebApp) only delays it. Showing the "module is offline" page afterwards hides the real reason from the user.
 
 ## Decision
-- **Retries live at the HTTP level**, in a `TransientRetryHandler` (`DelegatingHandler`, Polly v8) on every Refit client:
+- **Retries live at the HTTP level**, in a `TransientRetryHandler` (`DelegatingHandler`, Polly `ResiliencePipeline`) on every Refit client:
   - only **GET** requests are retried; POST and PUT are sent exactly once;
   - only transient failures are retried: `HttpRequestException`, a per-attempt timeout (10 s), 408 and 5xx;
   - 3 retries with exponential backoff and jitter; an overall `HttpClient` timeout of 30 s.

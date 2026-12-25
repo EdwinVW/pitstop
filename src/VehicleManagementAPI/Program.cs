@@ -8,8 +8,8 @@ builder.Host.UseSerilog((context, logContext) =>
 );
 
 // add DBContext
-var sqlConnectionString = builder.Configuration.GetConnectionString("VehicleManagementCN");
-builder.Services.AddDbContext<VehicleManagementDBContext>(options => options.UseSqlServer(sqlConnectionString));
+var connectionString = builder.Configuration.GetConnectionString("VehicleManagementCN");
+builder.Services.AddDbContext<VehicleManagementDBContext>(options => options.UseNpgsql(connectionString));
 
 // add messagepublisher
 builder.Services.UseRabbitMQMessagePublisher(builder.Configuration);
