@@ -39,7 +39,7 @@ For details, see:
   - Health checks.
   - The audit log is persisted (`src/.containerdata/auditlog`, a PVC in Kubernetes).
 - **Tests:** unit test projects were added for all services, and the UITest is more stable.
-- Packages were updated and vulnerabilities resolved. Demo credentials are marked as demo-only (see the README).
+- Packages were updated and vulnerabilities resolved.
 
 For details, see:
 - ADR-0011 to ADR-0019 in [docs/ADRs](docs/ADRs/) (dead-lettering, outbox, idempotency, ProblemDetails, WebApp resilience, pnpm/Vite, feature flag, System.Text.Json)
