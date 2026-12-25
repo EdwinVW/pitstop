@@ -4,7 +4,7 @@
 Accepted
 
 ## Date
-2026-04-06
+2026-12-25
 
 ## Context
 Each microservice that requires persistence owns its own database schema, in line with the database-per-service principle. The services have varying persistence needs:
