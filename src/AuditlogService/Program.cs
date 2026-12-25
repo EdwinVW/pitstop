@@ -2,8 +2,7 @@ HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.UseRabbitMQMessageHandler(builder.Configuration);
 
-builder.Services.AddSingleton(_ =>
-    AuditlogWorkerConfig.CreateFrom(builder.Configuration.GetSection("Auditlog")["path"]));
+builder.Services.AddAuditlogOptions();
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<AuditLogWorker>();

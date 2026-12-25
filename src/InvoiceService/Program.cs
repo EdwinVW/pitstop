@@ -10,14 +10,11 @@ builder.Services.AddSingleton(_ =>
 builder.Services.AddSingleton<IInvoiceRepository>(svc => svc.GetRequiredService<PostgresInvoiceRepository>());
 
 // Singleton: the communicator only holds its settings and creates a new SmtpClient per send, so it is thread-safe.
-builder.Services.AddSingleton<IEmailCommunicator>(_ =>
+builder.Services.AddEmailOptions();
+builder.Services.AddSingleton<IEmailCommunicator>(serviceProvider =>
 {
-    var mailConfigSection = builder.Configuration.GetSection("Email");
-    string mailHost = mailConfigSection["Host"];
-    int mailPort = Convert.ToInt32(mailConfigSection["Port"]);
-    string mailUserName = mailConfigSection["User"];
-    string mailPassword = mailConfigSection["Pwd"];
-    return new SMTPEmailCommunicator(mailHost, mailPort, mailUserName, mailPassword);
+    EmailOptions email = serviceProvider.GetRequiredService<IOptions<EmailOptions>>().Value;
+    return new SMTPEmailCommunicator(email.Host, email.Port, email.User, email.Pwd);
 });
 
 builder.Services.AddSingleton(TimeProvider.System);

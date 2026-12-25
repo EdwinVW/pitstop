@@ -16,3 +16,7 @@ global using Polly;
 global using Npgsql;
 global using System.Net;
 global using System.Net.Mail; global using System.Globalization;
+
+global using System.ComponentModel.DataAnnotations;
+global using Microsoft.Extensions.Options;
+global using Pitstop.NotificationService.Configuration;

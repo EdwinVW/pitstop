@@ -2,7 +2,7 @@ namespace Pitstop.AuditlogService;
 
 public class AuditlogWorkerConfig
 {
-    public string LogPath { get; set; }
+    public string LogPath { get; init; }
 
     /// <summary>
     /// Create the config from the configured audit log path (setting <c>Auditlog:path</c>).

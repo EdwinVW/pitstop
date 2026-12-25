@@ -7,16 +7,30 @@ public static class RestClientRegistration
 
     /// <summary>
     /// Register the Refit clients for the three APIs. The API locations come from the 'APIServiceLocations'
-    /// config-section (host:port).
+    /// config-section (host:port, see <see cref="ApiServiceLocationsOptions"/>). ValidateOnStart makes a missing
+    /// or malformed location stop the WebApp at startup instead of failing on the first request.
     /// </summary>
     public static IServiceCollection AddRestClients(this IServiceCollection services)
     {
+        services.AddOptions<ApiServiceLocationsOptions>()
+            .BindConfiguration(ApiServiceLocationsOptions.SECTION_NAME)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         RefitSettings settings = CreateRefitSettings();
 
-        AddRestClient<ICustomerManagementAPI>(services, settings, "CustomerManagementAPI");
-        AddRestClient<IVehicleManagementAPI>(services, settings, "VehicleManagementAPI");
-        AddRestClient<IWorkshopManagementAPI>(services, settings, "WorkshopManagementAPI");
+        AddRestClient<ICustomerManagementAPI>(services, settings, locations => locations.CustomerManagementAPI);
+        AddRestClient<IVehicleManagementAPI>(services, settings, locations => locations.VehicleManagementAPI);
+        AddRestClient<IWorkshopManagementAPI>(services, settings, locations => locations.WorkshopManagementAPI);
         return services;
+    }
+
+    /// <summary>
+    /// The base address of an API: <c>http://{host:port}/api</c>.
+    /// </summary>
+    internal static Uri CreateBaseAddress(string apiHostAndPort)
+    {
+        return new Uri($"http://{apiHostAndPort}/api");
     }
 
     /// <summary>
@@ -38,16 +52,17 @@ public static class RestClientRegistration
         return new RefitSettings { ContentSerializer = new SystemTextJsonContentSerializer(options) };
     }
 
-    private static void AddRestClient<TClient>(IServiceCollection services, RefitSettings settings, string apiName)
+    private static void AddRestClient<TClient>(IServiceCollection services, RefitSettings settings,
+        Func<ApiServiceLocationsOptions, string> selectApiHostAndPort)
         where TClient : class
     {
         services
             .AddRefitGeneratedClient<TClient>(settings)
             .ConfigureHttpClient((serviceProvider, httpClient) =>
             {
-                string apiHostAndPort = serviceProvider.GetRequiredService<IConfiguration>()
-                    .GetSection("APIServiceLocations").GetValue<string>(apiName);
-                httpClient.BaseAddress = new Uri($"http://{apiHostAndPort}/api");
+                ApiServiceLocationsOptions locations =
+                    serviceProvider.GetRequiredService<IOptions<ApiServiceLocationsOptions>>().Value;
+                httpClient.BaseAddress = CreateBaseAddress(selectApiHostAndPort(locations));
                 httpClient.Timeout = HTTP_CLIENT_TIMEOUT;
             })
             .AddHttpMessageHandler(() => new TransientRetryHandler());

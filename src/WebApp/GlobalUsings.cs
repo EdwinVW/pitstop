@@ -15,3 +15,5 @@ global using System.Text.Json.Serialization;
 global using System.Text.Json.Serialization.Metadata;
 global using System.Globalization;
 global using Pitstop.WebApp;
+global using Microsoft.Extensions.Options;
+global using Pitstop.WebApp.Configuration;

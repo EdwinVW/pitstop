@@ -298,6 +298,7 @@ A real deployment would instead:
 - **Namespaces** follow the project folder: `Pitstop.<ProjectFolder>.*`, test projects included (for example `Pitstop.WorkshopManagementAPI.Domain`, `Pitstop.WebApp.UnitTests`). EF Core migrations and model snapshots live in each API's `Migrations` folder, in namespace `Pitstop.<API>.Migrations`.
 - File names match the type they contain.
 - Private fields are `private readonly _name` wherever they are not reassigned.
+- **Required settings** are bound to an options class per config-section (`<Name>Options` in the `Configuration` folder of the service, for example `EmailOptions`, `AuditlogOptions`, `ApiServiceLocationsOptions`). They are registered with `AddOptions<T>().BindConfiguration(...).ValidateDataAnnotations().ValidateOnStart()` and validated with data annotations (`[Required]`, `[Range]`, `[RegularExpression]`), so a missing or invalid setting stops the service at startup with the name of the setting in the error. The worker services reference `Microsoft.Extensions.Options.DataAnnotations` for this; ASP.NET Core includes it. Unit tests check the validation with an empty configuration and with the shipped `appsettings.<Environment>.json` files.
 - **Feature flags** are plain configuration: a settings class bound to the `Features` section (for example `Features:LoyaltyLevel` in the CustomerManagementAPI, see [ADR-0018](../ADRs/0018-customermanagementapi-v2-as-feature-flag.md)). No feature-flag library is used.
 
 ---
