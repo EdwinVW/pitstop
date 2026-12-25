@@ -29,6 +29,36 @@ and how to implement automated tests:
 * Unit tests (domain logic, APIs, message handlers and the messaging infrastructure)
 * Automated UI tests
 
+### Running the tests
+
+Run the unit tests with the script in `src/scripts` (works from any folder; extra arguments go to `dotnet test`):
+
+```
+./src/scripts/RunUnitTests.sh      # or RunUnitTests.ps1 in PowerShell
+```
+
+Or run them directly from the `src` folder:
+
+```
+dotnet test pitstop.sln --filter "TestCategory!=UI"
+```
+
+The filter skips the UI tests (`src/UITest`, test category `UI`). Run those only on purpose: they need the complete system running (Docker Compose or Kubernetes), and **they empty all Pitstop databases before each test**, so they wipe any demo data. The UI tests drive Microsoft Edge. Run them in one of two ways:
+
+- From the `src/UITest` folder. This runs only the UITest project, so no filter is needed:
+
+  ```
+  dotnet test
+  ```
+
+- From the `src` folder, through the solution:
+
+  ```
+  dotnet test pitstop.sln --filter "TestCategory=UI"
+  ```
+
+If Edge is not installed, install it with Playwright after a build (from the `src/UITest` folder): `pwsh bin/Debug/net11.0/playwright.ps1 install msedge`.
+
 See [the Wiki for this repository](https://github.com/EdwinVW/pitstop/wiki "Pitstop Wiki") for more information about the solution and instructions on how to build, run and test the application using Docker-compose and Kubernetes. 
 
 Also see the [Arc42 architecture documentation](docs/arc42/arc42.md) in the `docs` folder for more information on the application's architecture.

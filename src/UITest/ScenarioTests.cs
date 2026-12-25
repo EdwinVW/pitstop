@@ -1,6 +1,9 @@
 namespace Pitstop.UITest;
 
+// The UI tests need the complete running system and empty all Pitstop databases first (DatabaseCleaner).
+// The "UI" category keeps them out of the default test run: dotnet test --filter "TestCategory!=UI".
 [TestClass]
+[TestCategory("UI")]
 public class ScenarioTests
 {
     private string _testrunId;
